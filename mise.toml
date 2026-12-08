@@ -1,0 +1,6 @@
+[tools]
+node = "24.22.3"
+pnpm = "12.28.0"
+
+[tasks.check]
+run = "pnpm typecheck && pnpm build && pnpm lint && pnpm test:coverage"

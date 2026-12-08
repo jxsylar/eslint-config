@@ -1,0 +1,192 @@
+# @jxsylar/eslint-config
+
+适用于 JavaScript、TypeScript 和 React 的 ESLint Flat Config，提供中等严格的代码质量检查、类型感知检查及 ESLint Stylistic 格式规则。
+
+## 环境要求
+
+| 工具 | 版本 |
+| --- | --- |
+| Node.js | ≥ 24.0.0 |
+| ESLint | ≥ 10.0.0 < 11 |
+| TypeScript | ≥ 5.9.3 < 6.1 |
+
+## 安装
+
+将 `pnpm pack` 生成的 tarball 放入项目目录：
+
+```bash
+pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
+```
+
+## 使用
+
+在项目根目录创建 `eslint.config.mjs`。
+
+### JavaScript / TypeScript
+
+```js
+import { defineConfig } from '@jxsylar/eslint-config';
+
+export default defineConfig();
+```
+
+### React
+
+```js
+import { defineConfig } from '@jxsylar/eslint-config';
+
+export default defineConfig({ react: true });
+```
+
+### React + Vite
+
+```js
+import { defineConfig } from '@jxsylar/eslint-config';
+
+export default defineConfig({ react: { vite: true } });
+```
+
+## 规则集
+
+| 场景 | 启用规则数 |
+| --- | ---: |
+| JavaScript | 133 |
+| TypeScript | 163 |
+| React + JavaScript | 205 |
+| React + TypeScript | 236 |
+| React + TypeScript + Vite | 237 |
+
+基础规则集包含 ESLint `recommended`、typescript-eslint `recommendedTypeChecked` 和 ESLint Stylistic。React 扩展采用 ESLint React 的 `recommended` / `recommended-type-checked` 及 React Hooks 的 `recommended`。
+
+完整规则及错误级别见 [RULES.md](./RULES.md)。
+
+### 代码风格
+
+| 规则 | 要求 |
+| --- | --- |
+| 引号 | 字符串优先单引号，允许为减少转义使用双引号；JSX 属性使用双引号 |
+| 分号 | 语句必须使用分号 |
+| 缩进 | 2 个空格 |
+| 大括号 | 1TBS 风格，代码块内容按行书写 |
+| 尾随逗号 | 多行对象、数组等结构使用尾随逗号 |
+| 箭头函数 | 参数括号必须保留 |
+| 换行符 | LF |
+| 空格 | 运算符、类型标注及其他语法结构按 Stylistic 规则检查 |
+
+### JS/TS 关键规则
+
+| 规则 | 级别 | 要求 |
+| --- | --- | --- |
+| `curly` | Error | if、else、for、while 等控制语句必须使用大括号 |
+| `eqeqeq` | Error | 必须使用 `===` 和 `!==`，包括 null 比较 |
+| `prefer-const` | Error | 不重新赋值的变量使用 const |
+| `no-var` | Error | 禁止使用 var |
+| `no-unused-vars` | Error | 禁止未使用的局部变量和导入；有意保留的参数及 catch 参数可使用下划线前缀 |
+
+同时判断 null 和 undefined 时使用显式比较：
+
+```ts
+value === null || value === undefined;
+```
+
+### TypeScript 关键规则
+
+下表规则均为 `@typescript-eslint/` 前缀的 Error 级别规则。
+
+| 规则 | 要求 |
+| --- | --- |
+| `no-explicit-any` | 禁止显式 any |
+| `consistent-type-assertions` | 禁止普通类型断言，允许 as const |
+| `no-non-null-assertion` | 禁止非空断言 |
+| `switch-exhaustiveness-check` | switch 必须覆盖联合类型全部成员，default 不能替代遗漏分支 |
+| `use-unknown-in-catch-callback-variable` | Promise 拒绝回调的错误参数使用 unknown |
+| `no-unsafe-assignment` | 禁止不安全的 any 赋值 |
+| `no-unsafe-argument` | 禁止不安全的 any 参数传递 |
+| `no-unsafe-call` | 禁止不安全的 any 调用 |
+| `no-unsafe-member-access` | 禁止不安全的 any 成员访问 |
+| `no-unsafe-return` | 禁止不安全的 any 返回值 |
+| `no-floating-promises` | 要求明确处理 Promise |
+| `no-misused-promises` | 禁止在不支持 Promise 的位置使用异步结果 |
+| `await-thenable` | 禁止 await 非 Thenable 值 |
+
+类型已知时使用具体类型或泛型，类型未知时使用 unknown 并进行类型收窄。允许 `as const` 和 `satisfies`。
+
+```ts
+export function normalize(value: unknown) {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return '';
+}
+```
+
+### React 关键规则
+
+| 规则 | 级别 | 检查内容 |
+| --- | --- | --- |
+| `react-hooks/rules-of-hooks` | Error | Hooks 调用规范 |
+| `react-hooks/exhaustive-deps` | Warn | Hooks 依赖完整性 |
+| `react-hooks/immutability` | Error | State 和 Props 不可变性 |
+| `react-hooks/set-state-in-render` | Error | 渲染期间的不当状态更新 |
+| `react-hooks/set-state-in-effect` | Error | Effect 中不必要的同步状态更新 |
+| `@eslint-react/no-missing-key` | Error | 列表元素缺少 key |
+| `@eslint-react/no-array-index-key` | Warn | 使用数组下标作为 key |
+| `@eslint-react/no-nested-component-definitions` | Error | 渲染期间嵌套定义组件 |
+| `@eslint-react/no-leaked-conditional-rendering` | Error | TS/TSX 中可能产生意外输出的条件渲染 |
+| `@eslint-react/web-api-no-leaked-interval` | Warn | 定时器未清理 |
+| `@eslint-react/web-api-no-leaked-event-listener` | Warn | 事件监听器未清理 |
+| `react-refresh/only-export-components` | Error | 启用 Vite 时检查 Fast Refresh 兼容性 |
+
+## 配置接口
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| react | boolean 或 ReactOptions | false | 启用 React 规则，ReactOptions 的 vite 默认为 false |
+| rootDir | string | process.cwd() | 项目根目录，支持绝对路径和相对于当前工作目录的路径 |
+| environment | browser、node、mixed | mixed | 全局变量环境 |
+| ignores | string[] | [] | 追加全局忽略路径 |
+
+支持导出 `ConfigOptions` 和 `ReactOptions` 类型。
+
+项目专属规则可通过 Flat Config 追加：
+
+```js
+import { defineConfig } from '@jxsylar/eslint-config';
+
+export default [
+  ...defineConfig({ environment: 'node' }),
+  { files: ['src/**/*.ts'], rules: { 'no-console': 'error' } },
+];
+```
+
+## 注意事项
+
+- 所有待检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。建议启用 TypeScript `strict`，并独立运行类型检查。
+- 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
+- mixed 环境默认将 src 下的代码视为浏览器代码（server 目录和 *.server.* 除外），scripts、tools、server 及配置文件使用 Node 全局变量，CJS/CTS 使用 CommonJS 全局变量。
+- 默认忽略 dist、build、coverage、.next 和 .nuxt 等目录。
+- 格式规则支持 ESLint 自动修复。长表达式换行、部分代码风格及类型错误需要手动调整。
+
+## 文件检查与修复
+
+Agent 日常开发只检查本次新增或修改的文件，已删除文件跳过。带空格的路径使用引号。
+
+```bash
+pnpm exec eslint -- src/app.ts src/components/Button.tsx
+pnpm exec eslint --fix -- src/app.ts src/components/Button.tsx
+```
+
+## 开发命令
+
+```bash
+mise install
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm build
+pnpm lint
+pnpm test:coverage
+pnpm rules
+pnpm pack
+```
+
+Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。
