@@ -7,3 +7,4 @@
 - 共享规范变更后执行 `pnpm build`、`pnpm typecheck`、`pnpm lint` 和 `pnpm test:coverage`，更新 RULES.md。四项覆盖率均不得低于 80%。
 - 验证 pnpm pack 生成的 tarball 在独立消费者项目可用。
 - 仓库保持 GitHub Private，暂不发布 npm。
+- 单函数经典圈复杂度超过 15 时必须修复。重构优先简化业务逻辑、减少嵌套、合并重复分支，避免仅为降低指标拆分函数。

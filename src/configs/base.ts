@@ -91,6 +91,7 @@ export function base(options: ConfigOptions) {
         '@stylistic/jsx-quotes': ['error', 'prefer-double'],
         '@stylistic/linebreak-style': ['error', 'unix'],
         '@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: false }],
+        'complexity': ['error', { max: 15, variant: 'classic' }],
         'curly': ['error', 'all'],
         'eqeqeq': ['error', 'always'],
         'prefer-const': 'error',

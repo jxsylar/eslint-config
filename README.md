@@ -50,11 +50,11 @@ export default defineConfig({ react: { vite: true } });
 
 | 场景 | 启用规则数 |
 | --- | ---: |
-| JavaScript | 133 |
-| TypeScript | 163 |
-| React + JavaScript | 205 |
-| React + TypeScript | 236 |
-| React + TypeScript + Vite | 237 |
+| JavaScript | 134 |
+| TypeScript | 164 |
+| React + JavaScript | 206 |
+| React + TypeScript | 237 |
+| React + TypeScript + Vite | 238 |
 
 基础规则集包含 ESLint `recommended`、typescript-eslint `recommendedTypeChecked` 和 ESLint Stylistic。React 扩展采用 ESLint React 的 `recommended` / `recommended-type-checked` 及 React Hooks 的 `recommended`。
 
@@ -77,6 +77,7 @@ export default defineConfig({ react: { vite: true } });
 
 | 规则 | 级别 | 要求 |
 | --- | --- | --- |
+| `complexity` | Error | classic 圈复杂度上限为 15，React 继承该规则 |
 | `curly` | Error | if、else、for、while 等控制语句必须使用大括号 |
 | `eqeqeq` | Error | 必须使用 `===` 和 `!==`，包括 null 比较 |
 | `prefer-const` | Error | 不重新赋值的变量使用 const |
@@ -137,6 +138,10 @@ export function normalize(value: unknown) {
 | `@eslint-react/web-api-no-leaked-event-listener` | Warn | 事件监听器未清理 |
 | `react-refresh/only-export-components` | Error | 启用 Vite 时检查 Fast Refresh 兼容性 |
 
+## 圈复杂度检查
+
+基础配置对 JS、JSX、MJS、CJS、TS、TSX、MTS、CTS 启用 ESLint 原生规则 `complexity: ['error', { max: 15, variant: 'classic' }]`。函数从 1 条路径起算。条件判断、循环、非 default 的 switch case、catch、三元表达式、短路逻辑、可选链和默认参数等会增加路径数。单函数 CC 为 15 时允许通过，从 16 起报 Error。详见 [ESLint complexity](https://eslint.org/docs/latest/rules/complexity)。
+
 ## 配置接口
 
 | 参数 | 类型 | 默认值 | 说明 |
@@ -189,4 +194,9 @@ pnpm rules
 pnpm pack
 ```
 
-Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。
+Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录可用同一 tarball 运行两套独立消费者验收：
+
+```bash
+mise exec -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz
+mise exec node@24.0.0 -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz --minimum
+```

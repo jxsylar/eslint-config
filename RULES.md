@@ -2,7 +2,7 @@
 
 运行 `pnpm build && pnpm rules` 更新。
 
-各场景启用规则数量：133 / 163 / 205 / 236 / 237（按表格列顺序）。
+各场景启用规则数量：134 / 164 / 206 / 237 / 238（按表格列顺序）。
 
 团队额外规范见 README.md。关闭的重复 React Hooks 规则显示为 off。
 
@@ -177,6 +177,7 @@
 | `@typescript-eslint/triple-slash-reference` | — | error | — | error | error |
 | `@typescript-eslint/unbound-method` | — | error | — | error | error |
 | `@typescript-eslint/use-unknown-in-catch-callback-variable` | — | error | — | error | error |
+| `complexity` | error | error | error | error | error |
 | `constructor-super` | error | off | error | off | off |
 | `curly` | error | error | error | error | error |
 | `eqeqeq` | error | error | error | error | error |

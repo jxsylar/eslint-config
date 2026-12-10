@@ -155,3 +155,51 @@ describe('React options', () => {
     expect(result[0]?.messages.some((m) => m.ruleId === 'no-console')).toBe(true);
   });
 });
+
+describe('classic cyclomatic complexity', () => {
+  function branches(complexity: number) {
+    const conditions = Array.from({ length: complexity - 1 }, (_, index) => [
+      '  if (value === ' + String(index) + ') {',
+      '    return true;',
+      '  }',
+    ].join('\n'));
+    return ['function matches() {', '  const value = Date.now();', ...conditions, '  return false;', '}', 'matches();', ''].join('\n');
+  }
+
+  it.each([14, 15, 16, 30, 31])('enforces the error threshold at CC %i', async (value) => {
+    const report = await lint(branches(value), 'js');
+    if (value <= 15) {
+      expect(report.errorCount).toBe(0);
+      return;
+    }
+    expect(report.messages).toHaveLength(1);
+    expect(report.messages[0]).toMatchObject({ ruleId: 'complexity', severity: 2 });
+    expect(report.messages[0]?.message).toContain('complexity of ' + String(value) + '. Maximum allowed is 15.');
+  });
+
+  it.each(['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts'])('applies to .%s, including React extensions', async (ext) => {
+    const options = { react: ext === 'jsx' || ext === 'tsx' };
+    const config = await linter(options).calculateConfigForFile('src/example.' + ext);
+    expect(config?.rules?.complexity).toEqual([2, { max: 15, variant: 'classic' }]);
+    const report = await lint(branches(16), ext, options);
+    expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: 'complexity', severity: 2 }));
+  });
+
+  it.each([
+    ['function f() { return 1; }', 1],
+    ['function f(x) { if (x > 0) return 1; else if (x < 0) return -1; return 0; }', 3],
+    ['function f(x) { for (let i = 0; i < x; i++) x--; while (x > 0) x--; }', 3],
+    ['function f(x) { switch (x) { case 1: return 1; case 2: return 2; default: return 0; } }', 3],
+    ['function f(x) { try { return x ? 1 : 0; } catch { return -1; } }', 3],
+    ['function f(a = {}, b) { return (a?.value?.() ?? b) && (a || b); }', 7],
+  ])('counts native branches in %s', async (code, expected) => {
+    // 阈值设为 0，使简单函数的原生诊断也能给出实际复杂度。
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: {
+      rules: { complexity: ['error', { max: 0, variant: 'classic' }] },
+    } });
+    const [report] = await eslint.lintText(code);
+    expect(report?.messages).toHaveLength(1);
+    expect(report?.messages[0]?.ruleId).toBe('complexity');
+    expect(report?.messages[0]?.message).toContain('complexity of ' + String(expected) + '. Maximum allowed is 0.');
+  });
+});
