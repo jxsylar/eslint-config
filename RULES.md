@@ -2,7 +2,7 @@
 
 运行 `pnpm build && pnpm rules` 更新。
 
-各场景启用规则数量：134 / 164 / 206 / 237 / 238（按表格列顺序）。
+各场景启用规则数量：144 / 169 / 216 / 242 / 243（按表格列顺序）。
 
 团队额外规范见 README.md。关闭的重复 React Hooks 规则显示为 off。
 
@@ -177,12 +177,14 @@
 | `@typescript-eslint/triple-slash-reference` | — | error | — | error | error |
 | `@typescript-eslint/unbound-method` | — | error | — | error | error |
 | `@typescript-eslint/use-unknown-in-catch-callback-variable` | — | error | — | error | error |
+| `array-callback-return` | error | error | error | error | error |
 | `complexity` | error | error | error | error | error |
 | `constructor-super` | error | off | error | off | off |
 | `curly` | error | error | error | error | error |
 | `eqeqeq` | error | error | error | error | error |
 | `for-direction` | error | error | error | error | error |
 | `getter-return` | error | off | error | off | off |
+| `guard-for-in` | warn | warn | warn | warn | warn |
 | `no-async-promise-executor` | error | error | error | error | error |
 | `no-case-declarations` | error | error | error | error | error |
 | `no-class-assign` | error | off | error | off | off |
@@ -203,20 +205,25 @@
 | `no-empty-character-class` | error | error | error | error | error |
 | `no-empty-pattern` | error | error | error | error | error |
 | `no-empty-static-block` | error | error | error | error | error |
+| `no-eval` | error | error | error | error | error |
 | `no-ex-assign` | error | error | error | error | error |
+| `no-extend-native` | error | error | error | error | error |
 | `no-extra-boolean-cast` | error | error | error | error | error |
 | `no-fallthrough` | error | error | error | error | error |
 | `no-func-assign` | error | off | error | off | off |
 | `no-global-assign` | error | error | error | error | error |
+| `no-implied-eval` | error | off | error | off | off |
 | `no-import-assign` | error | off | error | off | off |
 | `no-invalid-regexp` | error | error | error | error | error |
 | `no-irregular-whitespace` | error | error | error | error | error |
 | `no-loss-of-precision` | error | error | error | error | error |
 | `no-misleading-character-class` | error | error | error | error | error |
+| `no-new-func` | error | — | error | — | — |
 | `no-new-native-nonconstructor` | error | off | error | off | off |
 | `no-nonoctal-decimal-escape` | error | error | error | error | error |
 | `no-obj-calls` | error | off | error | off | off |
 | `no-octal` | error | error | error | error | error |
+| `no-promise-executor-return` | warn | warn | warn | warn | warn |
 | `no-prototype-builtins` | error | error | error | error | error |
 | `no-redeclare` | error | off | error | off | off |
 | `no-regex-spaces` | error | error | error | error | error |
@@ -225,6 +232,7 @@
 | `no-shadow-restricted-names` | error | error | error | error | error |
 | `no-sparse-arrays` | error | error | error | error | error |
 | `no-this-before-super` | error | off | error | off | off |
+| `no-throw-literal` | error | off | error | off | off |
 | `no-unassigned-vars` | error | error | error | error | error |
 | `no-undef` | error | off | error | off | off |
 | `no-unexpected-multiline` | error | error | error | error | error |
@@ -232,6 +240,7 @@
 | `no-unsafe-finally` | error | error | error | error | error |
 | `no-unsafe-negation` | error | off | error | off | off |
 | `no-unsafe-optional-chaining` | error | error | error | error | error |
+| `no-unused-expressions` | error | off | error | off | off |
 | `no-unused-labels` | error | error | error | error | error |
 | `no-unused-private-class-members` | error | error | error | error | error |
 | `no-unused-vars` | error | off | error | off | off |
@@ -242,6 +251,7 @@
 | `no-var` | error | error | error | error | error |
 | `no-with` | error | off | error | off | off |
 | `prefer-const` | error | error | error | error | error |
+| `prefer-promise-reject-errors` | error | off | error | off | off |
 | `prefer-rest-params` | — | error | — | error | error |
 | `prefer-spread` | — | error | — | error | error |
 | `preserve-caught-error` | error | error | error | error | error |

@@ -115,6 +115,65 @@ describe('base policy', () => {
   });
 });
 
+describe('runtime safeguards', () => {
+  it.each([
+    { rule: 'array-callback-return', severity: 2, code: "['a'].map((s) => { s.trim(); });" },
+    { rule: 'array-callback-return', severity: 2, code: '[1].filter((n) => { if (n > 0) { return true; } });' },
+    { rule: 'array-callback-return', severity: 2, code: '[1].map(() => { return; });' },
+    { rule: 'no-eval', severity: 2, code: "eval('42');" },
+    { rule: 'no-extend-native', severity: 2, code: 'Array.prototype.last = () => 1;' },
+    { rule: 'no-cond-assign', severity: 2, code: 'let done; if ((done = Boolean(Date.now()))) { console.log(done); }' },
+    { rule: 'no-promise-executor-return', severity: 1, code: 'export const job = new Promise(() => 42);' },
+    { rule: 'guard-for-in', severity: 1, code: 'for (const key in { a: 1 }) { console.log(key); }' },
+  ])('reports $rule in JS and TS for $code', async ({ rule, severity, code }) => {
+    for (const ext of ['js', 'ts']) {
+      const report = await lint(code + '\n', ext);
+      expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: rule, severity }));
+    }
+  });
+
+  it.each([
+    ['no-implied-eval', 'no-implied-eval', "setTimeout('run()', 10);"],
+    ['no-new-func', 'no-implied-eval', "export const fn = new Function('return 1');"],
+    ['no-unused-expressions', 'no-unused-expressions', 'Math.PI === 3;'],
+    ['no-throw-literal', 'only-throw-error', "throw 'failed';"],
+    ['prefer-promise-reject-errors', 'prefer-promise-reject-errors', "export const job = Promise.reject('failed');"],
+  ])('uses %s in JS and only the typed counterpart in TS', async (jsRule, tsRule, code) => {
+    for (const ext of ['js', 'ts']) {
+      const ruleId = ext === 'js' ? jsRule : '@typescript-eslint/' + tsRule;
+      const report = await lint(code + '\n', ext);
+      expect(report.messages).toEqual([expect.objectContaining({ ruleId, severity: 2 })]);
+    }
+  });
+
+  it.each(['js', 'ts'])('accepts explicit returns, guarded iteration and side effects in %s', async (ext) => {
+    const report = await lint(`const values = { a: 1 };
+for (const key in values) {
+  if (Object.hasOwn(values, key)) {
+    console.log(key);
+  }
+}
+const seen = new Set();
+[1].map((n) => n + 1).forEach((n) => seen.add(n));
+export const job = new Promise((resolve) => {
+  resolve(42);
+});
+`, ext);
+    expect(report.messages).toEqual([]);
+  });
+
+  it('requires rejection handling even when a TS promise is discarded with void', async () => {
+    const report = await lint(`void Promise.resolve(1);
+void Promise.resolve(2).catch((error: unknown) => {
+  console.error(error);
+});
+`);
+    expect(report.messages).toEqual([
+      expect.objectContaining({ ruleId: '@typescript-eslint/no-floating-promises', line: 1, severity: 2 }),
+    ]);
+  });
+});
+
 describe('React options', () => {
   it('disables React-specific checks explicitly and by default', async () => {
     const config = await linter({ react: false }).calculateConfigForFile('src/App.tsx');

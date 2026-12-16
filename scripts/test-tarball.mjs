@@ -36,16 +36,18 @@ function branched(complexity) {
 
 function verifyLint() {
   write('eslint.config.mjs', "import { defineConfig } from '@jxsylar/eslint-config';\nexport default defineConfig({ react: true });\n");
-  write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, jsx: 'preserve' }, include: ['src'] }));
+  write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'ES2022', jsx: 'preserve' }, include: ['src'] }));
   write('pass.js', branched(15));
-  write('fail.js', branched(16));
-  write('src/typed.ts', 'export function identity(x: any) {\n  return x;\n}\n');
+  write('fail.js', branched(16) + "export const fn = new Function('return 1');\n");
+  write('src/typed.ts', 'export function identity(x: any) {\n  return x;\n}\nvoid Promise.resolve(1);\n');
   write('src/Rows.jsx', 'export function Rows({ items }) {\n  return items.map((item) => <span>{item}</span>);\n}\n');
   const results = JSON.parse(pnpm(['exec', 'eslint', 'pass.js', 'fail.js', 'src/typed.ts', 'src/Rows.jsx', '--format', 'json'], 1));
   const messages = (path) => results.find((result) => result.filePath.endsWith(path)).messages;
   assert.deepEqual(messages('pass.js'), []);
   assert(messages('fail.js').some((m) => m.ruleId === 'complexity' && m.severity === 2));
+  assert(messages('fail.js').some((m) => m.ruleId === 'no-new-func' && m.severity === 2));
   assert(messages('typed.ts').some((m) => m.ruleId === '@typescript-eslint/no-explicit-any' && m.severity === 2));
+  assert(messages('typed.ts').some((m) => m.ruleId === '@typescript-eslint/no-floating-promises' && m.severity === 2));
   assert(messages('Rows.jsx').some((m) => m.ruleId === '@eslint-react/no-missing-key' && m.severity === 2));
 }
 

@@ -50,11 +50,11 @@ export default defineConfig({ react: { vite: true } });
 
 | 场景 | 启用规则数 |
 | --- | ---: |
-| JavaScript | 134 |
-| TypeScript | 164 |
-| React + JavaScript | 206 |
-| React + TypeScript | 237 |
-| React + TypeScript + Vite | 238 |
+| JavaScript | 144 |
+| TypeScript | 169 |
+| React + JavaScript | 216 |
+| React + TypeScript | 242 |
+| React + TypeScript + Vite | 243 |
 
 基础规则集包含 ESLint `recommended`、typescript-eslint `recommendedTypeChecked` 和 ESLint Stylistic。React 扩展采用 ESLint React 的 `recommended` / `recommended-type-checked` 及 React Hooks 的 `recommended`。
 
@@ -80,6 +80,12 @@ export default defineConfig({ react: { vite: true } });
 | `complexity` | Error | classic 圈复杂度上限为 15，React 继承该规则 |
 | `curly` | Error | if、else、for、while 等控制语句必须使用大括号 |
 | `eqeqeq` | Error | 必须使用 `===` 和 `!==`，包括 null 比较 |
+| `no-cond-assign` | Error | 禁止在条件中赋值（`always`），额外的括号也不能豁免 |
+| `array-callback-return` | Error | `map`、`filter` 等回调必须返回值，禁止空 `return`，不检查 `forEach` 的返回值 |
+| `no-eval` | Error | 禁止直接或间接使用 `eval` |
+| `no-extend-native` | Error | 禁止扩展内置对象的原型 |
+| `no-promise-executor-return` | Warn | Promise 构造器会忽略执行器的返回值，使用代码块调用 `resolve` 或 `reject` |
+| `guard-for-in` | Warn | 使用 `for...in` 时用 `if` 过滤继承属性，也可改用 `Object.keys()` 遍历自有可枚举属性 |
 | `prefer-const` | Error | 不重新赋值的变量使用 const |
 | `no-var` | Error | 禁止使用 var |
 | `no-unused-vars` | Error | 禁止未使用的局部变量和导入；有意保留的参数及 catch 参数可使用下划线前缀 |
@@ -89,6 +95,16 @@ export default defineConfig({ react: { vite: true } });
 ```ts
 value === null || value === undefined;
 ```
+
+以下检查均为 Error。JavaScript 使用 ESLint 核心规则，TypeScript 使用对应的扩展规则，避免重复报告。
+
+| 检查内容 | JavaScript | TypeScript（`@typescript-eslint/` 前缀） |
+| --- | --- | --- |
+| 禁止向定时器传入字符串代码 | `no-implied-eval` | `no-implied-eval` |
+| 禁止通过 `Function` 构造器生成函数 | `no-new-func` | `no-implied-eval` |
+| 禁止无作用的表达式语句 | `no-unused-expressions` | `no-unused-expressions` |
+| 抛出异常时使用 Error 对象 | `no-throw-literal` | `only-throw-error` |
+| 使用 Error 对象作为 Promise 拒绝原因 | `prefer-promise-reject-errors` | `prefer-promise-reject-errors` |
 
 ### TypeScript 关键规则
 
@@ -106,9 +122,17 @@ value === null || value === undefined;
 | `no-unsafe-call` | 禁止不安全的 any 调用 |
 | `no-unsafe-member-access` | 禁止不安全的 any 成员访问 |
 | `no-unsafe-return` | 禁止不安全的 any 返回值 |
-| `no-floating-promises` | 要求明确处理 Promise |
+| `no-floating-promises` | 要求明确处理 Promise，单独使用 `void` 仍会报错（`ignoreVoid: false`） |
 | `no-misused-promises` | 禁止在不支持 Promise 的位置使用异步结果 |
 | `await-thenable` | 禁止 await 非 Thenable 值 |
+
+需要等待结果时使用 `await`，也可以将 Promise 返回给调用方。后台任务应显式处理拒绝，例如给 `save()` 添加拒绝回调。
+
+```ts
+void save().catch((error: unknown) => {
+  console.error(error);
+});
+```
 
 类型已知时使用具体类型或泛型，类型未知时使用 unknown 并进行类型收窄。允许 `as const` 和 `satisfies`。
 
@@ -167,6 +191,7 @@ export default [
 ## 注意事项
 
 - 所有待检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。建议启用 TypeScript `strict`，并独立运行类型检查。
+- 检查 `Promise.resolve()` 等调用时，TypeScript 需要能解析 `Promise` 构造器。若出现 `TS2585`，请确认 `target` 或 `lib` 包含 ES2015 或更高版本的 Promise 声明。
 - 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
 - mixed 环境默认将 src 下的代码视为浏览器代码（server 目录和 *.server.* 除外），scripts、tools、server 及配置文件使用 Node 全局变量，CJS/CTS 使用 CommonJS 全局变量。
 - 默认忽略 dist、build、coverage、.next 和 .nuxt 等目录。
