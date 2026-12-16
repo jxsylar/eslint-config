@@ -109,6 +109,23 @@ describe('base policy', () => {
     expect(report.errorCount).toBe(0);
   });
 
+  it('applies consumer assertion options only to the selected TypeScript file', async () => {
+    const code = 'export const read = (x: unknown) => x as string;\n';
+    const files = ['src/legacy.ts', 'src/current.ts'];
+    for (const file of files) {
+      writeFileSync(join(root, file), code);
+    }
+    const ruleId = '@typescript-eslint/consistent-type-assertions';
+    const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [
+      ...defineConfig({ rootDir: root }),
+      { files: ['src/legacy.ts'], rules: { [ruleId]: ['error', { assertionStyle: 'as' }] } },
+    ] });
+    const [legacy] = await eslint.lintFiles(['src/legacy.ts']);
+    const [current] = await eslint.lintFiles(['src/current.ts']);
+    expect(legacy?.messages).toEqual([]);
+    expect(current?.messages).toEqual([expect.objectContaining({ ruleId, severity: 2 })]);
+  });
+
   it('accepts an exhaustive switch', async () => {
     const report = await lint("export function f(v: 'a' | 'b') {\n  switch (v) {\n    case 'a':\n      return 1;\n    case 'b':\n      return 2;\n  }\n}\n");
     expect(report.errorCount).toBe(0);

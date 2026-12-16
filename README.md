@@ -22,6 +22,8 @@ pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
 
 在项目根目录创建 `eslint.config.mjs`。
 
+已有 ESLint 配置或需要调整规则时，参见[消费者最佳实践](#消费者最佳实践)。
+
 ### JavaScript / TypeScript
 
 ```js
@@ -171,29 +173,138 @@ export function normalize(value: unknown) {
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | react | boolean 或 ReactOptions | false | 启用 React 规则，ReactOptions 的 vite 默认为 false |
-| rootDir | string | process.cwd() | 项目根目录，支持绝对路径和相对于当前工作目录的路径 |
+| rootDir | string | process.cwd() | TypeScript 的 `tsconfigRootDir`，支持绝对路径和相对于当前工作目录的路径 |
 | environment | browser、node、mixed | mixed | 全局变量环境 |
 | ignores | string[] | [] | 追加全局忽略路径 |
 
 支持导出 `ConfigOptions` 和 `ReactOptions` 类型。
 
-项目专属规则可通过 Flat Config 追加：
+## 消费者最佳实践
 
+本包的 `defineConfig(options)` 返回 Flat Config 数组。用数组展开或 ESLint 官方的 `defineConfig` 组合配置，把项目规则放在共享配置之后。不要直接修改返回对象，也不要把 `rules`、`overrides` 或第二个配置参数传给本包的函数。TypeScript 会拒绝这些调用，JavaScript 会忽略这些额外输入。
+
+### 追加规则与局部覆盖
+
+以下示例适用于 React 项目。将本包的函数命名为 `shared`，保留 `defineConfig` 给 ESLint。整个项目启用 `no-console`，经典圈复杂度上限调整为 20。只有测试目录的 TS 文件放宽显式 `any` 与 `void` 的限制，只有 `src/Rows.jsx` 关闭数组下标作为 key 的告警。
+
+<!-- consumer:overrides -->
+```js
+import { defineConfig } from 'eslint/config';
+import { defineConfig as shared } from '@jxsylar/eslint-config';
+
+export default defineConfig(
+  shared({ react: true }),
+  {
+    rules: {
+      'no-console': 'error',
+      'complexity': ['error', { max: 20, variant: 'classic' }],
+    },
+  },
+  {
+    files: ['tests/**/*.{ts,tsx,mts,cts}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: true }],
+    },
+  },
+  {
+    files: ['src/Rows.jsx'],
+    rules: { '@eslint-react/no-array-index-key': 'off' },
+  },
+);
+```
+
+- 多个配置块命中同一文件时，后面的同名规则优先。仅写 `complexity: 'warn'` 会保留前面的阈值。提供新参数时，请写全需要保留的选项，例如 `'@stylistic/quotes': ['error', 'double', { avoidEscape: true }]`。
+- 按 [RULES.md](./RULES.md) 中对应语言的规则 ID 覆盖。TS 的未使用变量检查由 `@typescript-eslint/no-unused-vars` 负责，关闭 `no-unused-vars` 对它无效。
+- `ignoreVoid: true` 允许显式丢弃 Promise，仍需自行处理拒绝。测试以外的代码保留本包的严格检查。
+
+### Monorepo 分包配置
+
+从仓库根目录执行 ESLint，两个子项目各自的 `tsconfig.json` 收录自己的 TS 文件。下面只为 `packages/web` 和 `packages/api` 配置共享规则。Web 启用 React 和 Vite，API 使用 Node 环境。
+
+<!-- consumer:monorepo -->
+```js
+import { defineConfig } from 'eslint/config';
+import { defineConfig as shared } from '@jxsylar/eslint-config';
+
+export default defineConfig(
+  {
+    basePath: 'packages/web',
+    extends: [
+      shared({ environment: 'browser', react: { vite: true }, ignores: ['tmp/**'] }),
+    ],
+  },
+  {
+    basePath: 'packages/api',
+    extends: [shared({ environment: 'node' })],
+    rules: { 'no-console': 'warn' },
+  },
+);
+```
+
+`basePath` 让路径和忽略模式相对各子项目生效，只有 Web 忽略 `tmp/`。本包的 `ignores` 追加到全局忽略项，单靠外层 `files` 无法把它限制在子目录内。`rootDir` 仅用于 TS 项目解析，不能代替 `basePath` 或 `files`。
+
+### 注册项目插件
+
+可用数组展开保留已有的 Flat Config 配置对象。下例只在 `scripts/` 中用团队规则替换 `no-debugger`，其他目录保留原规则。
+
+<!-- consumer:plugin -->
 ```js
 import { defineConfig } from '@jxsylar/eslint-config';
 
+const team = {
+  rules: {
+    'no-debug': {
+      create(context) {
+        return {
+          DebuggerStatement(node) {
+            context.report({ node, message: '提交前请移除 debugger' });
+          },
+        };
+      },
+    },
+  },
+};
+
 export default [
   ...defineConfig({ environment: 'node' }),
-  { files: ['src/**/*.ts'], rules: { 'no-console': 'error' } },
+  {
+    files: ['scripts/**/*.js'],
+    plugins: { team },
+    rules: { 'no-debugger': 'off', 'team/no-debug': 'error' },
+  },
 ];
 ```
 
+覆盖已经启用的插件规则时只写规则 ID。对同一文件用相同的命名空间注册不同的插件对象，ESLint 会拒绝加载配置。
+
+### 组合第三方预设
+
+对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。消费者需直接安装 `typescript-eslint`，例如 `pnpm add -D typescript-eslint@8.74.0`。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
+
+<!-- consumer:preset -->
+```js
+import { defineConfig } from 'eslint/config';
+import { defineConfig as shared } from '@jxsylar/eslint-config';
+import ts from 'typescript-eslint';
+
+export default defineConfig(
+  shared({ environment: 'node' }),
+  {
+    files: ['tools/**/*.ts'],
+    extends: [ts.configs.disableTypeChecked],
+  },
+);
+```
+
+排查覆盖是否生效时，用 `pnpm exec eslint --print-config src/app.ts` 查看目标文件的最终配置，再对照一个不匹配的文件。检查文件是否被忽略、插件是否已启用、规则 ID 和参数是否正确。
+
 ## 注意事项
 
-- 所有待检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。建议启用 TypeScript `strict`，并独立运行类型检查。
+- 默认启用类型感知检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。确需排除的工具脚本可参考[组合第三方预设](#组合第三方预设)。建议启用 TypeScript `strict`，并独立运行类型检查。
 - 检查 `Promise.resolve()` 等调用时，TypeScript 需要能解析 `Promise` 构造器。若出现 `TS2585`，请确认 `target` 或 `lib` 包含 ES2015 或更高版本的 Promise 声明。
 - 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
-- mixed 环境默认将 src 下的代码视为浏览器代码（server 目录和 *.server.* 除外），scripts、tools、server 及配置文件使用 Node 全局变量，CJS/CTS 使用 CommonJS 全局变量。
+- `mixed` 环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
 - 默认忽略 dist、build、coverage、.next 和 .nuxt 等目录。
 - 格式规则支持 ESLint 自动修复。长表达式换行、部分代码风格及类型错误需要手动调整。
 
@@ -219,7 +330,7 @@ pnpm rules
 pnpm pack
 ```
 
-Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录可用同一 tarball 运行两套独立消费者验收：
+Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录用同一份新 tarball 运行两套独立消费者验收。脚本会在 `skipLibCheck: false` 下编译公开 API，随后直接运行随包 README 的四个消费者最佳实践示例。维护示例时请保留代码块前的 `consumer:` 标记，并同步更新仓库中 `scripts/test-tarball.mjs` 的行为断言。
 
 ```bash
 mise exec -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz

@@ -10,6 +10,10 @@ import type { ConfigOptions } from '../types.js';
 const jsFiles = ['**/*.{js,jsx,mjs,cjs}'];
 const tsFiles = ['**/*.{ts,tsx,mts,cts}'];
 const allCode = [...jsFiles, ...tsFiles];
+const nodeFiles = [
+  '**/{scripts,tools,server}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+  '**/*.{server,config}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+];
 const unused: Linter.RuleEntry = [
   'error',
   {
@@ -26,15 +30,11 @@ export function base(options: ConfigOptions) {
     ? [
         {
           files: ['**/src/**/*.{js,jsx,mjs,ts,tsx,mts}'],
-          ignores: ['**/src/server/**', '**/src/**/server/**', '**/src/**/*.server.*'],
+          ignores: nodeFiles,
           languageOptions: { globals: globals.browser },
         },
         {
-          files: [
-            '**/{scripts,tools,server}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-            '**/*.server.{js,mjs,ts,mts}',
-            '**/*.config.{js,mjs,cjs,ts,mts,cts}',
-          ],
+          files: nodeFiles,
           languageOptions: { globals: globals.nodeBuiltin },
         },
       ]
