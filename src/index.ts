@@ -22,7 +22,10 @@ function isolateConfig({ plugins, languageOptions, ...data }: Linter.Config): Li
   return config;
 }
 
-/** Create the fixed, moderate shared policy with optional React support. */
+/**
+ * 返回 ESLint Flat Config 数组。项目规则应追加在共享配置之后。
+ * @see 本包根目录的 llms.txt 和 README.md 中的「消费者最佳实践」。
+ */
 export function defineConfig(options: ConfigOptions = {}): Linter.Config[] {
   return flatConfig([
     ...base(options),

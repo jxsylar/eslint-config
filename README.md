@@ -2,6 +2,8 @@
 
 适用于 JavaScript、TypeScript 和 React 的 ESLint Flat Config，提供中等严格的代码质量检查、类型感知检查及 ESLint Stylistic 格式规则。
 
+**Agent 修改消费项目的 ESLint 配置前，请先读 [llms.txt](./llms.txt)**，按任务查找[配置接口](#配置接口)、[消费者最佳实践](#消费者最佳实践)和[规则清单](./RULES.md)。
+
 ## 环境要求
 
 | 工具 | 版本 |
@@ -18,6 +20,14 @@
 pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
 ```
 
+消费项目提供 ESLint 和 TypeScript。本包通过 `dependencies` 安装预设、插件和解析器所需的依赖。只有在消费项目的配置中直接导入其他包时，才需要将它们列为项目的直接依赖，例如[组合第三方预设](#组合第三方预设)中的 `typescript-eslint`。
+
+如需让 Agent 在修改配置时主动查阅当前安装版本的文档，可在消费项目的 `AGENTS.md` 中加入以下一行。Monorepo 请按实际安装位置调整路径。
+
+```md
+- 新建、修改或排查 ESLint 配置前，先读 `node_modules/@jxsylar/eslint-config/llms.txt`，再按其中的链接查阅随包 README.md 和 RULES.md。
+```
+
 ## 使用
 
 在项目根目录创建 `eslint.config.mjs`。
@@ -27,6 +37,7 @@ pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
 ### JavaScript / TypeScript
 
 ```js
+// 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
 
 export default defineConfig();
@@ -35,6 +46,7 @@ export default defineConfig();
 ### React
 
 ```js
+// 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
 
 export default defineConfig({ react: true });
@@ -43,6 +55,7 @@ export default defineConfig({ react: true });
 ### React + Vite
 
 ```js
+// 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
 
 export default defineConfig({ react: { vite: true } });
@@ -318,6 +331,8 @@ pnpm exec eslint --fix -- src/app.ts src/components/Button.tsx
 ```
 
 ## 开发命令
+
+以下命令供本包维护者在源码仓库中执行。消费项目请参考[文件检查与修复](#文件检查与修复)。
 
 ```bash
 mise install

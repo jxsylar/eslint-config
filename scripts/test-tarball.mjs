@@ -17,6 +17,37 @@ if (minimum) {
 }
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'eslint-config-consumer-')));
+const packageDir = join(cwd, 'node_modules', manifest.name);
+
+function verifyPackage() {
+  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+  assert(pkg.peerDependencies.eslint && !pkg.dependencies.eslint, 'ESLint must be a peer');
+  for (const name of [
+    'typescript-eslint',
+    '@eslint/js',
+    '@stylistic/eslint-plugin',
+    '@eslint-react/eslint-plugin',
+    'eslint-plugin-react-hooks',
+    'eslint-plugin-react-refresh',
+  ]) {
+    assert(pkg.dependencies[name], `Missing runtime dependency: ${name}`);
+  }
+  assert.equal(pkg.exports['.'].import, './dist/index.js');
+  assert.equal(pkg.exports['.'].types, './dist/index.d.ts');
+  assert.match(readFileSync(join(packageDir, 'dist/index.d.ts'), 'utf8'), /llms\.txt/);
+
+  const guide = readFileSync(join(packageDir, 'llms.txt'), 'utf8');
+  const readme = readFileSync(join(packageDir, 'README.md'), 'utf8');
+  const rules = readFileSync(join(packageDir, 'RULES.md'), 'utf8');
+  assert(readme.includes('(./llms.txt)') && rules.includes('(./llms.txt)'), 'Missing consumer guide link');
+  assert(guide.includes('(./RULES.md)'), 'Missing rule reference');
+  const anchors = [...guide.matchAll(/\(\.\/README\.md#([^)]+)\)/g)].map((match) => match[1]);
+  assert(anchors.includes('配置接口') && anchors.includes('消费者最佳实践'), 'Missing configuration links');
+  const headings = new Set([...readme.matchAll(/^##+ (.+)$/gm)].map((match) => match[1].toLowerCase().replaceAll(' ', '-')));
+  for (const anchor of anchors) {
+    assert(headings.has(anchor), `Broken consumer guide link: README.md#${anchor}`);
+  }
+}
 
 function pnpm(args, expected = 0) {
   const result = spawnSync('pnpm', args, { cwd, encoding: 'utf8' });
@@ -84,7 +115,7 @@ function verifyLint() {
 
 // 直接运行随包 README 中的示例，避免示例与独立维护的测试配置逐渐分叉。
 function useExample(name) {
-  const readme = readFileSync(join(cwd, 'node_modules', manifest.name, 'README.md'), 'utf8');
+  const readme = readFileSync(join(packageDir, 'README.md'), 'utf8');
   const examples = [...readme.matchAll(/^<!-- consumer:([\w-]+) -->\r?\n```js\r?\n([\s\S]*?)^```\r?$/gm)];
   const matches = examples.filter((match) => match[1] === name);
   assert.equal(matches.length, 1, `Expected one README example: ${name}`);
@@ -165,6 +196,7 @@ try {
     devDependencies: { [manifest.name]: 'file:config.tgz', eslint, typescript },
   }));
   pnpm(['install', '--prefer-offline']);
+  verifyPackage();
   assert.equal(pnpm(['exec', 'node', '--version']), process.version);
   assert.equal(pnpm(['exec', 'eslint', '--version']), 'v' + eslint);
   assert.equal(pnpm(['exec', 'tsc', '--version']), 'Version ' + typescript);

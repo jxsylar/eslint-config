@@ -2,7 +2,7 @@
   "name": "@jxsylar/eslint-config",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React",
+  "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React. See llms.txt for consumer configuration.",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -17,6 +17,7 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "llms.txt",
     "README.md",
     "RULES.md"
   ],
