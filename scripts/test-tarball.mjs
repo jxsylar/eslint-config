@@ -3,13 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import eslintPackage from 'eslint/package.json' with { type: 'json' };
+import typescriptPackage from 'typescript/package.json' with { type: 'json' };
 
 const [tarball, mode] = process.argv.slice(2);
 assert(tarball && (mode === undefined || mode === '--minimum'), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--minimum]');
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const minimum = mode === '--minimum';
-const eslint = minimum ? '10.0.0' : manifest.devDependencies.eslint;
-const typescript = minimum ? '5.9.3' : manifest.devDependencies.typescript;
+const eslint = minimum ? '10.0.0' : eslintPackage.version;
+const typescript = minimum ? '5.9.3' : typescriptPackage.version;
 if (minimum) {
   assert.equal(process.version, 'v24.0.0', 'Run --minimum with Node.js 24.0.0');
 }

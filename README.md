@@ -280,7 +280,7 @@ export default [
 
 ### 组合第三方预设
 
-对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。消费者需直接安装 `typescript-eslint`，例如 `pnpm add -D typescript-eslint@8.74.0`。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
+对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。消费者需直接安装 `typescript-eslint`，版本范围与本包保持一致，例如 `pnpm add -D 'typescript-eslint@~8.76.0'`。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
 
 <!-- consumer:preset -->
 ```js
@@ -330,7 +330,7 @@ pnpm rules
 pnpm pack
 ```
 
-Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录用同一份新 tarball 运行两套独立消费者验收。脚本会在 `skipLibCheck: false` 下编译公开 API，随后直接运行随包 README 的四个消费者最佳实践示例。维护示例时请保留代码块前的 `consumer:` 标记，并同步更新仓库中 `scripts/test-tarball.mjs` 的行为断言。
+Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录用同一份新 tarball 运行两套独立消费者验收。默认使用仓库实际安装的 ESLint 和 TypeScript 版本，`--minimum` 使用最低支持版本。脚本会在 `skipLibCheck: false` 下编译公开 API，随后直接运行随包 README 的四个消费者最佳实践示例。维护示例时请保留代码块前的 `consumer:` 标记，并同步更新仓库中 `scripts/test-tarball.mjs` 的行为断言。
 
 ```bash
 mise exec -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz
