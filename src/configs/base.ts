@@ -10,6 +10,11 @@ import type { ConfigOptions } from '../types.js';
 const jsFiles = ['**/*.{js,jsx,mjs,cjs}'];
 const tsFiles = ['**/*.{ts,tsx,mts,cts}'];
 const allCode = [...jsFiles, ...tsFiles];
+const nodeFiles = [
+  '**/{scripts,tools,server}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+  // 标记与扩展名之间可以有多段后缀，例如 app.server.test.js。
+  '**/*.{server,config}.{,*.}{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+];
 const unused: Linter.RuleEntry = [
   'error',
   {
@@ -26,15 +31,11 @@ export function base(options: ConfigOptions) {
     ? [
         {
           files: ['**/src/**/*.{js,jsx,mjs,ts,tsx,mts}'],
-          ignores: ['**/src/server/**', '**/src/**/server/**', '**/src/**/*.server.*'],
+          ignores: nodeFiles,
           languageOptions: { globals: globals.browser },
         },
         {
-          files: [
-            '**/{scripts,tools,server}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-            '**/*.server.{js,mjs,ts,mts}',
-            '**/*.config.{js,mjs,cjs,ts,mts,cts}',
-          ],
+          files: nodeFiles,
           languageOptions: { globals: globals.nodeBuiltin },
         },
       ]
@@ -51,7 +52,14 @@ export function base(options: ConfigOptions) {
       files: jsFiles,
       extends: [js.configs.recommended],
       languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-      rules: { 'no-unused-vars': unused },
+      rules: {
+        'no-unused-vars': unused,
+        'no-implied-eval': 'error',
+        'no-new-func': 'error',
+        'no-unused-expressions': 'error',
+        'no-throw-literal': 'error',
+        'prefer-promise-reject-errors': 'error',
+      },
     },
     {
       files: tsFiles,
@@ -64,6 +72,7 @@ export function base(options: ConfigOptions) {
         '@typescript-eslint/no-explicit-any': 'error',
         '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
         '@typescript-eslint/no-non-null-assertion': 'error',
+        '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
         '@typescript-eslint/switch-exhaustiveness-check': 'error',
         '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       },
@@ -91,8 +100,15 @@ export function base(options: ConfigOptions) {
         '@stylistic/jsx-quotes': ['error', 'prefer-double'],
         '@stylistic/linebreak-style': ['error', 'unix'],
         '@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: false }],
+        'complexity': ['error', { max: 15, variant: 'classic' }],
         'curly': ['error', 'all'],
         'eqeqeq': ['error', 'always'],
+        'array-callback-return': ['error', { allowImplicit: false, checkForEach: false }],
+        'no-cond-assign': ['error', 'always'],
+        'no-eval': 'error',
+        'no-extend-native': 'error',
+        'no-promise-executor-return': 'warn',
+        'guard-for-in': 'warn',
         'prefer-const': 'error',
         'no-var': 'error',
       },

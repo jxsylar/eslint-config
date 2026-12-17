@@ -1,6 +1,85 @@
 [tools]
-node = "24.22.3"
+node = "26.15.0"
 pnpm = "12.28.0"
 
+[tasks.setup]
+run = "pnpm install --frozen-lockfile"
+
+[tasks.build]
+run = ["pnpm run clean", "pnpm run build"]
+
+[tasks.rules]
+run = "pnpm run rules"
+
+[tasks."check:rules"]
+run = "pnpm run rules:check"
+
 [tasks.check]
-run = "pnpm typecheck && pnpm build && pnpm lint && pnpm test:coverage"
+run = [
+  "pnpm run typecheck",
+  "pnpm run lint",
+  { task = "build" },
+  "pnpm run test:coverage",
+]
+
+[tasks."check:package"]
+description = "校验 npm、pnpm 打包内容及三套独立消费者"
+shell = "bash -eu -o pipefail -c"
+run = [
+  "pnpm run clean",
+  '''
+  dir=$(mktemp -d)
+  trap 'rm -r -- "$dir"' EXIT
+
+  npm pack --pack-destination "$dir"
+  npm_archives=("$dir"/*.tgz)
+  pnpm run check:archive "${npm_archives[@]}"
+  pnpm run rules:check
+  pnpm run test:consumer "${npm_archives[0]}" --npm
+
+  # 模拟旧文件残留，确认原生打包只收录声明的产物。
+  stale=$(mktemp -d dist/obsolete.XXXXXXXX)
+  trap 'rm -r -- "$dir" "$stale"' EXIT
+  echo 'export {};' > "$stale/old.js"
+  pnpm pack --out "$dir/pnpm.tgz"
+  pnpm run check:archive "$dir/pnpm.tgz"
+  pnpm run test:consumer "$dir/pnpm.tgz"
+  mise exec node@24.0.0 -- pnpm run test:consumer "$dir/pnpm.tgz" --minimum
+
+  # 保留消费者实际装过的 npm 归档，发布作业不再重新构建。
+  if [[ "${KEEP_RELEASE_ARCHIVE:-}" == 1 ]]; then
+    mkdir -p .tmp
+    cp "${npm_archives[0]}" .tmp/release.tgz
+  fi
+  ''',
+]
+
+[tasks."check:release"]
+description = "验证锁文件、代码质量、规则快照和消费者，完成后不发布"
+run = [
+  { task = "setup" },
+  { task = "check" },
+  { task = "check:package" },
+]
+
+[tasks."release:prepare"]
+description = "校验正式标签并验收待发布的 npm 归档"
+env = { KEEP_RELEASE_ARCHIVE = "1" }
+run = [
+  # pnpm run 在干净检出会自动安装依赖，来源检查应在任何依赖安装前完成。
+  "npm run check:publish",
+  { task = "check:release" },
+]
+
+[tasks.publish]
+description = "仅在 GitHub Actions 中通过 OIDC 发布已验收的 npm 归档"
+shell = "bash -eu -o pipefail -c"
+run = [
+  "npm run check:publish",
+  '''
+  [[ "${RELEASE_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] || { echo '缺少有效的验收摘要' >&2; exit 1; }
+  printf '%s  .tmp/release.tgz\n' "$RELEASE_SHA256" | sha256sum -c -
+  [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]] || { echo '缺少 GitHub OIDC 权限' >&2; exit 1; }
+  npm publish .tmp/release.tgz --access public --registry=https://registry.npmjs.org/ --provenance --ignore-scripts
+  ''',
+]

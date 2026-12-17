@@ -1,8 +1,10 @@
 # 实际生效规则清单
 
-运行 `pnpm build && pnpm rules` 更新。
+调整消费项目的规则前，请先读 [配置导航](./llms.txt) 和 [追加规则与局部覆盖](./README.md#追加规则与局部覆盖)。
 
-各场景启用规则数量：133 / 163 / 205 / 236 / 237（按表格列顺序）。
+本清单由五种配置自动生成。使用自定义覆盖项时，请用 `eslint --print-config <文件路径>` 查看目标文件的最终配置。
+
+各场景启用规则数量：144 / 169 / 216 / 242 / 243（按表格列顺序）。
 
 团队额外规范见 README.md。关闭的重复 React Hooks 规则显示为 off。
 
@@ -177,11 +179,14 @@
 | `@typescript-eslint/triple-slash-reference` | — | error | — | error | error |
 | `@typescript-eslint/unbound-method` | — | error | — | error | error |
 | `@typescript-eslint/use-unknown-in-catch-callback-variable` | — | error | — | error | error |
+| `array-callback-return` | error | error | error | error | error |
+| `complexity` | error | error | error | error | error |
 | `constructor-super` | error | off | error | off | off |
 | `curly` | error | error | error | error | error |
 | `eqeqeq` | error | error | error | error | error |
 | `for-direction` | error | error | error | error | error |
 | `getter-return` | error | off | error | off | off |
+| `guard-for-in` | warn | warn | warn | warn | warn |
 | `no-async-promise-executor` | error | error | error | error | error |
 | `no-case-declarations` | error | error | error | error | error |
 | `no-class-assign` | error | off | error | off | off |
@@ -202,20 +207,25 @@
 | `no-empty-character-class` | error | error | error | error | error |
 | `no-empty-pattern` | error | error | error | error | error |
 | `no-empty-static-block` | error | error | error | error | error |
+| `no-eval` | error | error | error | error | error |
 | `no-ex-assign` | error | error | error | error | error |
+| `no-extend-native` | error | error | error | error | error |
 | `no-extra-boolean-cast` | error | error | error | error | error |
 | `no-fallthrough` | error | error | error | error | error |
 | `no-func-assign` | error | off | error | off | off |
 | `no-global-assign` | error | error | error | error | error |
+| `no-implied-eval` | error | off | error | off | off |
 | `no-import-assign` | error | off | error | off | off |
 | `no-invalid-regexp` | error | error | error | error | error |
 | `no-irregular-whitespace` | error | error | error | error | error |
 | `no-loss-of-precision` | error | error | error | error | error |
 | `no-misleading-character-class` | error | error | error | error | error |
+| `no-new-func` | error | — | error | — | — |
 | `no-new-native-nonconstructor` | error | off | error | off | off |
 | `no-nonoctal-decimal-escape` | error | error | error | error | error |
 | `no-obj-calls` | error | off | error | off | off |
 | `no-octal` | error | error | error | error | error |
+| `no-promise-executor-return` | warn | warn | warn | warn | warn |
 | `no-prototype-builtins` | error | error | error | error | error |
 | `no-redeclare` | error | off | error | off | off |
 | `no-regex-spaces` | error | error | error | error | error |
@@ -224,6 +234,7 @@
 | `no-shadow-restricted-names` | error | error | error | error | error |
 | `no-sparse-arrays` | error | error | error | error | error |
 | `no-this-before-super` | error | off | error | off | off |
+| `no-throw-literal` | error | off | error | off | off |
 | `no-unassigned-vars` | error | error | error | error | error |
 | `no-undef` | error | off | error | off | off |
 | `no-unexpected-multiline` | error | error | error | error | error |
@@ -231,6 +242,7 @@
 | `no-unsafe-finally` | error | error | error | error | error |
 | `no-unsafe-negation` | error | off | error | off | off |
 | `no-unsafe-optional-chaining` | error | error | error | error | error |
+| `no-unused-expressions` | error | off | error | off | off |
 | `no-unused-labels` | error | error | error | error | error |
 | `no-unused-private-class-members` | error | error | error | error | error |
 | `no-unused-vars` | error | off | error | off | off |
@@ -241,6 +253,7 @@
 | `no-var` | error | error | error | error | error |
 | `no-with` | error | off | error | off | off |
 | `prefer-const` | error | error | error | error | error |
+| `prefer-promise-reject-errors` | error | off | error | off | off |
 | `prefer-rest-params` | — | error | — | error | error |
 | `prefer-spread` | — | error | — | error | error |
 | `preserve-caught-error` | error | error | error | error | error |
@@ -264,3 +277,110 @@
 | `require-yield` | error | error | error | error | error |
 | `use-isnan` | error | error | error | error | error |
 | `valid-typeof` | error | error | error | error | error |
+
+## 规则参数
+
+以下仅列出启用且带参数的规则。方括号中的场景使用相同参数，级别见上表。参数使用 JavaScript 数组表示，`Infinity` 表示没有上限。
+
+```text
+@eslint-react/use-state [React JS, React TS, React TS + Vite] [ {} ]
+@stylistic/arrow-parens [JS, TS, React JS, React TS, React TS + Vite] [ 'always', { requireForBlockBody: true } ]
+@stylistic/arrow-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: true, after: true } ]
+@stylistic/block-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+@stylistic/brace-style [JS, TS, React JS, React TS, React TS + Vite] [ '1tbs', { allowSingleLine: false } ]
+@stylistic/comma-dangle [JS, TS, React JS, React TS, React TS + Vite] [ 'always-multiline' ]
+@stylistic/comma-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: false, after: true } ]
+@stylistic/comma-style [JS, TS, React JS, React TS, React TS + Vite] [ 'last' ]
+@stylistic/computed-property-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never', { enforceForClassMembers: true } ]
+@stylistic/dot-location [JS, TS, React JS, React TS, React TS + Vite] [ 'property' ]
+@stylistic/eol-last [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+@stylistic/generator-star-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: false, after: true } ]
+@stylistic/indent [JS, TS, React JS, React TS, React TS + Vite] [ 2, { SwitchCase: 1, VariableDeclarator: 1, outerIIFEBody: 1, assignmentOperator: 1, FunctionDeclaration: { parameters: 1, body: 1, returnType: 1 }, FunctionExpression: { parameters: 1, body: 1, returnType: 1 }, StaticBlock: { body: 1 }, CallExpression: { arguments: 1 }, MemberExpression: 1, ArrayExpression: 1, ObjectExpression: 1, ImportDeclaration: 1, flatTernaryExpressions: false, offsetTernaryExpressions: true, ignoredNodes: [ 'TSUnionType', 'TSIntersectionType' ], ignoreComments: false, tabLength: 2 } ]
+@stylistic/indent-binary-ops [JS, TS, React JS, React TS, React TS + Vite] [ 2 ]
+@stylistic/jsx-closing-bracket-location [JS, TS, React JS, React TS, React TS + Vite] [ 'tag-aligned' ]
+@stylistic/jsx-closing-tag-location [JS, TS, React JS, React TS, React TS + Vite] [ 'tag-aligned' ]
+@stylistic/jsx-curly-brace-presence [JS, TS, React JS, React TS, React TS + Vite] [ { props: 'never', children: 'never', propElementValues: 'always' } ]
+@stylistic/jsx-curly-newline [JS, TS, React JS, React TS, React TS + Vite] [ 'consistent' ]
+@stylistic/jsx-curly-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/jsx-equals-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/jsx-first-prop-new-line [JS, TS, React JS, React TS, React TS + Vite] [ 'multiline-multiprop' ]
+@stylistic/jsx-function-call-newline [JS, TS, React JS, React TS, React TS + Vite] [ 'multiline' ]
+@stylistic/jsx-indent-props [JS, TS, React JS, React TS, React TS + Vite] [ 2 ]
+@stylistic/jsx-max-props-per-line [JS, TS, React JS, React TS, React TS + Vite] [ { maximum: 1, when: 'multiline' } ]
+@stylistic/jsx-one-expression-per-line [JS, TS, React JS, React TS, React TS + Vite] [ { allow: 'single-child' } ]
+@stylistic/jsx-quotes [JS, TS, React JS, React TS, React TS + Vite] [ 'prefer-double' ]
+@stylistic/jsx-tag-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { closingSlash: 'never', beforeSelfClosing: 'always', afterOpening: 'never', beforeClosing: 'never' } ]
+@stylistic/jsx-wrap-multilines [JS, TS, React JS, React TS, React TS + Vite] [ { declaration: 'parens-new-line', assignment: 'parens-new-line', return: 'parens-new-line', arrow: 'parens-new-line', condition: 'parens-new-line', logical: 'parens-new-line', prop: 'parens-new-line', propertyValue: 'parens-new-line' } ]
+@stylistic/key-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { afterColon: true, beforeColon: false } ]
+@stylistic/keyword-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: true, after: true, overrides: {} } ]
+@stylistic/linebreak-style [JS, TS, React JS, React TS, React TS + Vite] [ 'unix' ]
+@stylistic/lines-between-class-members [JS, TS, React JS, React TS, React TS + Vite] [ 'always', { exceptAfterOverload: true, exceptAfterSingleLine: true } ]
+@stylistic/list-style [JS, TS, React JS, React TS, React TS + Vite] [ { empty: 'ignore', singleLine: { maxItems: Infinity }, multiLine: { minItems: 0 } } ]
+@stylistic/max-statements-per-line [JS, TS, React JS, React TS, React TS + Vite] [ { max: 1 } ]
+@stylistic/member-delimiter-style [JS, TS, React JS, React TS, React TS + Vite] [ { multiline: { delimiter: 'semi', requireLast: true }, singleline: { delimiter: 'semi', requireLast: false }, multilineDetection: 'brackets', overrides: { interface: { multiline: { delimiter: 'semi', requireLast: true } } } } ]
+@stylistic/multiline-ternary [JS, TS, React JS, React TS, React TS + Vite] [ 'always-multiline' ]
+@stylistic/new-parens [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+@stylistic/no-extra-parens [JS, TS, React JS, React TS, React TS + Vite] [ 'functions' ]
+@stylistic/no-mixed-operators [JS, TS, React JS, React TS, React TS + Vite] [ { groups: [ [ '==', '!=', '===', '!==', '>', '>=', '<', '<=' ], [ '&&', '||' ], [ 'in', 'instanceof' ] ], allowSamePrecedence: true } ]
+@stylistic/no-multi-spaces [JS, TS, React JS, React TS, React TS + Vite] [ { ignoreEOLComments: false, includeTabs: true } ]
+@stylistic/no-multiple-empty-lines [JS, TS, React JS, React TS, React TS + Vite] [ { max: 1, maxBOF: 0, maxEOF: 0 } ]
+@stylistic/no-tabs [JS, TS, React JS, React TS, React TS + Vite] [ { allowIndentationTabs: false } ]
+@stylistic/no-trailing-spaces [JS, TS, React JS, React TS, React TS + Vite] [ { skipBlankLines: false, ignoreComments: false } ]
+@stylistic/operator-linebreak [JS, TS, React JS, React TS, React TS + Vite] [ 'before' ]
+@stylistic/padded-blocks [JS, TS, React JS, React TS, React TS + Vite] [ { blocks: 'never', classes: 'never', switches: 'never' }, { allowSingleLineBlocks: false } ]
+@stylistic/quote-props [JS, TS, React JS, React TS, React TS + Vite] [ 'consistent-as-needed' ]
+@stylistic/quotes [JS, TS, React JS, React TS, React TS + Vite] [ 'single', { allowTemplateLiterals: 'never', avoidEscape: true, ignoreStringLiterals: false } ]
+@stylistic/rest-spread-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/semi [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+@stylistic/semi-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: false, after: true } ]
+@stylistic/space-before-blocks [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+@stylistic/space-before-function-paren [JS, TS, React JS, React TS, React TS + Vite] [ { anonymous: 'always', asyncArrow: 'always', named: 'never' } ]
+@stylistic/space-in-parens [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/space-infix-ops [JS, TS, React JS, React TS, React TS + Vite] [ { int32Hint: false, ignoreOperators: [], ignoreTypes: false } ]
+@stylistic/space-unary-ops [JS, TS, React JS, React TS, React TS + Vite] [ { words: true, nonwords: false } ]
+@stylistic/spaced-comment [JS, TS, React JS, React TS, React TS + Vite] [ 'always', { block: { balanced: true, exceptions: [ '*' ], markers: [ '!' ] }, line: { exceptions: [ '/', '#' ], markers: [ '/' ] } } ]
+@stylistic/template-curly-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/template-tag-spacing [JS, TS, React JS, React TS, React TS + Vite] [ 'never' ]
+@stylistic/type-annotation-spacing [JS, TS, React JS, React TS, React TS + Vite] [ {} ]
+@stylistic/type-generic-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: false, after: false } ]
+@stylistic/wrap-iife [JS, TS, React JS, React TS, React TS + Vite] [ 'any', { functionPrototypeMethods: true } ]
+@stylistic/yield-star-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { after: true, before: false } ]
+@typescript-eslint/consistent-type-assertions [TS, React TS, React TS + Vite] [ { assertionStyle: 'never' } ]
+@typescript-eslint/no-floating-promises [TS, React TS, React TS + Vite] [ { ignoreVoid: false } ]
+@typescript-eslint/no-unused-expressions [TS, React TS, React TS + Vite] [ { allowShortCircuit: false, allowTaggedTemplates: false, allowTernary: false } ]
+@typescript-eslint/no-unused-vars [TS, React TS, React TS + Vite] [ { args: 'after-used', argsIgnorePattern: '^_', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' } ]
+array-callback-return [JS, TS, React JS, React TS, React TS + Vite] [ { allowImplicit: false, checkForEach: false, allowVoid: false } ]
+complexity [JS, TS, React JS, React TS, React TS + Vite] [ { max: 15, variant: 'classic' } ]
+curly [JS, TS, React JS, React TS, React TS + Vite] [ 'all' ]
+eqeqeq [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+getter-return [JS, React JS] [ { allowImplicit: false } ]
+no-cond-assign [JS, TS, React JS, React TS, React TS + Vite] [ 'always' ]
+no-constant-binary-expression [JS, TS, React JS, React TS, React TS + Vite] [ { checkRelationalComparisons: false } ]
+no-constant-condition [JS, TS, React JS, React TS, React TS + Vite] [ { checkLoops: 'allExceptWhileTrue' } ]
+no-empty [JS, TS, React JS, React TS, React TS + Vite] [ { allowEmptyCatch: false } ]
+no-empty-pattern [JS, TS, React JS, React TS, React TS + Vite] [ { allowObjectPatternsAsParameters: false } ]
+no-eval [JS, TS, React JS, React TS, React TS + Vite] [ { allowIndirect: false } ]
+no-extend-native [JS, TS, React JS, React TS, React TS + Vite] [ { exceptions: [] } ]
+no-extra-boolean-cast [JS, TS, React JS, React TS, React TS + Vite] [ {} ]
+no-fallthrough [JS, TS, React JS, React TS, React TS + Vite] [ { allowEmptyCase: false, reportUnusedFallthroughComment: false } ]
+no-global-assign [JS, TS, React JS, React TS, React TS + Vite] [ { exceptions: [] } ]
+no-invalid-regexp [JS, TS, React JS, React TS, React TS + Vite] [ {} ]
+no-irregular-whitespace [JS, TS, React JS, React TS, React TS + Vite] [ { skipComments: false, skipJSXText: false, skipRegExps: false, skipStrings: true, skipTemplates: false } ]
+no-misleading-character-class [JS, TS, React JS, React TS, React TS + Vite] [ { allowEscape: false } ]
+no-promise-executor-return [JS, TS, React JS, React TS, React TS + Vite] [ { allowVoid: false } ]
+no-redeclare [JS, React JS] [ { builtinGlobals: true } ]
+no-self-assign [JS, TS, React JS, React TS, React TS + Vite] [ { props: true } ]
+no-shadow-restricted-names [JS, TS, React JS, React TS, React TS + Vite] [ { reportGlobalThis: true } ]
+no-undef [JS, React JS] [ { typeof: false } ]
+no-unsafe-negation [JS, React JS] [ { enforceForOrderingRelations: false } ]
+no-unsafe-optional-chaining [JS, TS, React JS, React TS, React TS + Vite] [ { disallowArithmeticOperators: false } ]
+no-unused-expressions [JS, React JS] [ { allowShortCircuit: false, allowTernary: false, allowTaggedTemplates: false, enforceForJSX: false, ignoreDirectives: false } ]
+no-unused-vars [JS, React JS] [ { vars: 'all', args: 'after-used', ignoreRestSiblings: false, caughtErrors: 'all', ignoreClassWithStaticInitBlock: false, ignoreUsingDeclarations: false, reportUsedIgnorePattern: false, argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' } ]
+no-useless-escape [JS, TS, React JS, React TS, React TS + Vite] [ { allowRegexCharacters: [] } ]
+prefer-const [JS, TS, React JS, React TS, React TS + Vite] [ { destructuring: 'any', ignoreReadBeforeAssign: false } ]
+prefer-promise-reject-errors [JS, React JS] [ { allowEmptyReject: false } ]
+preserve-caught-error [JS, TS, React JS, React TS, React TS + Vite] [ { requireCatchParameter: false, errorClassNames: [] } ]
+react-refresh/only-export-components [React TS + Vite] [ { allowConstantExport: true, allowCompoundComponents: true } ]
+use-isnan [JS, TS, React JS, React TS, React TS + Vite] [ { enforceForIndexOf: false, enforceForSwitchCase: true } ]
+valid-typeof [JS, TS, React JS, React TS, React TS + Vite] [ { requireStringLiterals: false } ]
+```

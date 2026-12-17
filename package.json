@@ -1,8 +1,22 @@
 {
   "name": "@jxsylar/eslint-config",
   "version": "0.1.0",
-  "private": true,
-  "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React",
+  "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React. See llms.txt for consumer configuration.",
+  "license": "MIT",
+  "author": "jxsylar",
+  "keywords": ["eslint", "eslint-config", "eslint-flat-config", "javascript", "typescript", "react"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsylar/eslint-config.git"
+  },
+  "homepage": "https://github.com/jxsylar/eslint-config#readme",
+  "bugs": {
+    "url": "https://github.com/jxsylar/eslint-config/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -16,38 +30,54 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist",
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/types.js",
+    "dist/types.d.ts",
+    "dist/configs/base.js",
+    "dist/configs/base.d.ts",
+    "dist/configs/react.js",
+    "dist/configs/react.d.ts",
+    "LICENSE",
+    "llms.txt",
     "README.md",
     "RULES.md"
   ],
   "scripts": {
+    "clean": "node scripts/clean.mjs",
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "node scripts/check-publish.mjs",
+    "check:archive": "node scripts/check-package.mjs",
+    "test:consumer": "node scripts/test-tarball.mjs",
+    "check:publish": "node scripts/check-publish.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts eslint.config.mjs vitest.config.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "rules": "node scripts/rules.mjs"
+    "rules": "node scripts/rules.mjs",
+    "rules:check": "node scripts/rules.mjs --check"
   },
   "peerDependencies": {
     "eslint": "^10.0.0",
-    "typescript": ">=5.9.3 <6.1.0"
+    "typescript": "^5.9.3 || ~6.0.0"
   },
   "dependencies": {
-    "@eslint-react/eslint-plugin": "5.30.8",
-    "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "6.1.0",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.8",
-    "globals": "17.15.0",
-    "typescript-eslint": "8.74.0"
+    "@eslint-react/eslint-plugin": "~5.30.9",
+    "@eslint/js": "~10.0.1",
+    "@stylistic/eslint-plugin": "~6.1.0",
+    "eslint-plugin-react-hooks": "~7.1.1",
+    "eslint-plugin-react-refresh": "~0.5.8",
+    "globals": "~17.15.0",
+    "typescript-eslint": "~8.76.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.3.3",
-    "@vitest/coverage-v8": "^4.0.0",
-    "eslint": "10.16.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
     "react": "^19.3.1",
-    "typescript": "6.0.3",
-    "vitest": "^4.0.0"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

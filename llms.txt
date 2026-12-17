@@ -1,0 +1,23 @@
+# @jxsylar/eslint-config 消费者配置
+
+> 修改消费者的 `eslint.config.*` 前，先检查现有配置、目标文件路径及所属的 `tsconfig.json`。以下链接指向本包同一版本的文档。
+
+## 选择配置
+
+- [安装](./README.md#安装) 和 [环境要求](./README.md#环境要求) — 检查 Node.js、ESLint 和 TypeScript 版本。当前不支持 TypeScript 7，仅提供 ESM 入口。
+- [使用](./README.md#使用) — 从 JS/TS、React、React + Vite 中选择。仅在使用 React 的项目启用 React 规则。
+- [配置接口](./README.md#配置接口) — 核对 `react`、`environment`、`rootDir`、`ignores` 的类型和默认值。
+- [消费者最佳实践](./README.md#消费者最佳实践) — 保留项目已有配置。将项目规则追加在共享配置之后，勿向本包的 `defineConfig` 传入 `rules` 或 `overrides`。
+
+## 按任务查示例
+
+- [追加规则与局部覆盖](./README.md#追加规则与局部覆盖) — 用 `files` 限定覆盖范围。先在 [规则清单](./RULES.md) 核对目标语言的规则 ID 和级别。
+- [Monorepo 分包配置](./README.md#monorepo-分包配置) — 用 `basePath` 区分子项目。用 `rootDir` 指定 TS 项目解析根目录。
+- [注册项目插件](./README.md#注册项目插件) — 添加自定义规则前，检查插件命名空间是否已经注册。
+- [组合第三方预设](./README.md#组合第三方预设) — 为未纳入 TS 项目的脚本局部关闭类型感知检查。
+- [注意事项](./README.md#注意事项) — 排查全局变量、忽略路径和类型服务错误。
+- [常见问题](./README.md#常见问题) — 查看安装版本，排查 peer 冲突、模块导入失败和规则覆盖问题。
+
+## 验证配置
+
+在消费项目中对目标文件和一个不应受影响的文件分别运行 `pnpm exec eslint --print-config <文件路径>`，对比规则、插件和忽略状态。再按 [文件检查与修复](./README.md#文件检查与修复) 对具体文件运行 ESLint。

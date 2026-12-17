@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig } from '../src/index.js';
-import type { ConfigOptions } from '../src/index.js';
+import { defineConfig } from '../src/index.ts';
+import { complexitySample } from './complexity.js';
+import type { ConfigOptions } from '../src/index.ts';
 
 let root = '';
 let count = 0;
@@ -66,7 +67,7 @@ describe('base policy', () => {
     expect(await linter({ ignores: ['generated/**'] }).isPathIgnored('generated/a.ts')).toBe(true);
   });
 
-  it('reports formats and auto-fixes ordinary style and braces', async () => {
+  it('reports formats and auto-fixes ordinary style and braces', { timeout: 15_000 }, async () => {
     const original = 'export function run(ready:boolean){\nif(ready)\nconsole.log("ok")\n}\n';
     const report = await lint(original);
     const rules = report.messages.map((m) => m.ruleId);
@@ -109,9 +110,85 @@ describe('base policy', () => {
     expect(report.errorCount).toBe(0);
   });
 
+  it('applies consumer assertion options only to the selected TypeScript file', async () => {
+    const code = 'export const read = (x: unknown) => x as string;\n';
+    const files = ['src/legacy.ts', 'src/current.ts'];
+    for (const file of files) {
+      writeFileSync(join(root, file), code);
+    }
+    const ruleId = '@typescript-eslint/consistent-type-assertions';
+    const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [
+      ...defineConfig({ rootDir: root }),
+      { files: ['src/legacy.ts'], rules: { [ruleId]: ['error', { assertionStyle: 'as' }] } },
+    ] });
+    const [legacy] = await eslint.lintFiles(['src/legacy.ts']);
+    const [current] = await eslint.lintFiles(['src/current.ts']);
+    expect(legacy?.messages).toEqual([]);
+    expect(current?.messages).toEqual([expect.objectContaining({ ruleId, severity: 2 })]);
+  });
+
   it('accepts an exhaustive switch', async () => {
     const report = await lint("export function f(v: 'a' | 'b') {\n  switch (v) {\n    case 'a':\n      return 1;\n    case 'b':\n      return 2;\n  }\n}\n");
     expect(report.errorCount).toBe(0);
+  });
+});
+
+describe('runtime safeguards', () => {
+  it.each([
+    { rule: 'array-callback-return', severity: 2, code: "['a'].map((s) => { s.trim(); });" },
+    { rule: 'array-callback-return', severity: 2, code: '[1].filter((n) => { if (n > 0) { return true; } });' },
+    { rule: 'array-callback-return', severity: 2, code: '[1].map(() => { return; });' },
+    { rule: 'no-eval', severity: 2, code: "eval('42');" },
+    { rule: 'no-extend-native', severity: 2, code: 'Array.prototype.last = () => 1;' },
+    { rule: 'no-cond-assign', severity: 2, code: 'let done; if ((done = Boolean(Date.now()))) { console.log(done); }' },
+    { rule: 'no-promise-executor-return', severity: 1, code: 'export const job = new Promise(() => 42);' },
+    { rule: 'guard-for-in', severity: 1, code: 'for (const key in { a: 1 }) { console.log(key); }' },
+  ])('reports $rule in JS and TS for $code', async ({ rule, severity, code }) => {
+    for (const ext of ['js', 'ts']) {
+      const report = await lint(code + '\n', ext);
+      expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: rule, severity }));
+    }
+  });
+
+  it.each([
+    ['no-implied-eval', 'no-implied-eval', "setTimeout('run()', 10);"],
+    ['no-new-func', 'no-implied-eval', "export const fn = new Function('return 1');"],
+    ['no-unused-expressions', 'no-unused-expressions', 'Math.PI === 3;'],
+    ['no-throw-literal', 'only-throw-error', "throw 'failed';"],
+    ['prefer-promise-reject-errors', 'prefer-promise-reject-errors', "export const job = Promise.reject('failed');"],
+  ])('uses %s in JS and only the typed counterpart in TS', async (jsRule, tsRule, code) => {
+    for (const ext of ['js', 'ts']) {
+      const ruleId = ext === 'js' ? jsRule : '@typescript-eslint/' + tsRule;
+      const report = await lint(code + '\n', ext);
+      expect(report.messages).toEqual([expect.objectContaining({ ruleId, severity: 2 })]);
+    }
+  });
+
+  it.each(['js', 'ts'])('accepts explicit returns, guarded iteration and side effects in %s', async (ext) => {
+    const report = await lint(`const values = { a: 1 };
+for (const key in values) {
+  if (Object.hasOwn(values, key)) {
+    console.log(key);
+  }
+}
+const seen = new Set();
+[1].map((n) => n + 1).forEach((n) => seen.add(n));
+export const job = new Promise((resolve) => {
+  resolve(42);
+});
+`, ext);
+    expect(report.messages).toEqual([]);
+  });
+
+  it('requires rejection handling even when a TS promise is discarded with void', async () => {
+    const report = await lint(`void Promise.resolve(1);
+void Promise.resolve(2).catch((error: unknown) => {
+  console.error(error);
+});
+`);
+    expect(report.messages).toEqual([
+      expect.objectContaining({ ruleId: '@typescript-eslint/no-floating-promises', line: 1, severity: 2 }),
+    ]);
   });
 });
 
@@ -153,5 +230,44 @@ describe('React options', () => {
     ] });
     const result = await eslint.lintText("console.log('hello');\n", { filePath: 'src/example.js' });
     expect(result[0]?.messages.some((m) => m.ruleId === 'no-console')).toBe(true);
+  });
+});
+
+describe('classic cyclomatic complexity', () => {
+  it.each([14, 15, 16, 30, 31])('enforces the error threshold at CC %i', async (value) => {
+    const report = await lint(complexitySample(value), 'js');
+    if (value <= 15) {
+      expect(report.errorCount).toBe(0);
+      return;
+    }
+    expect(report.messages).toHaveLength(1);
+    expect(report.messages[0]).toMatchObject({ ruleId: 'complexity', severity: 2 });
+    expect(report.messages[0]?.message).toContain('complexity of ' + String(value) + '. Maximum allowed is 15.');
+  });
+
+  it.each(['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts'])('applies to .%s, including React extensions', async (ext) => {
+    const options = { react: ext === 'jsx' || ext === 'tsx' };
+    const config = await linter(options).calculateConfigForFile('src/example.' + ext);
+    expect(config?.rules?.complexity).toEqual([2, { max: 15, variant: 'classic' }]);
+    const report = await lint(complexitySample(16), ext, options);
+    expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: 'complexity', severity: 2 }));
+  });
+
+  it.each([
+    ['function f() { return 1; }', 1],
+    ['function f(x) { if (x > 0) return 1; else if (x < 0) return -1; return 0; }', 3],
+    ['function f(x) { for (let i = 0; i < x; i++) x--; while (x > 0) x--; }', 3],
+    ['function f(x) { switch (x) { case 1: return 1; case 2: return 2; default: return 0; } }', 3],
+    ['function f(x) { try { return x ? 1 : 0; } catch { return -1; } }', 3],
+    ['function f(a = {}, b) { return (a?.value?.() ?? b) && (a || b); }', 7],
+  ])('counts native branches in %s', async (code, expected) => {
+    // 阈值设为 0，使简单函数的原生诊断也能给出实际复杂度。
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: {
+      rules: { complexity: ['error', { max: 0, variant: 'classic' }] },
+    } });
+    const [report] = await eslint.lintText(code);
+    expect(report?.messages).toHaveLength(1);
+    expect(report?.messages[0]?.ruleId).toBe('complexity');
+    expect(report?.messages[0]?.message).toContain('complexity of ' + String(expected) + '. Maximum allowed is 0.');
   });
 });
