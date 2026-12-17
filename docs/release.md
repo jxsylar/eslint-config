@@ -13,7 +13,7 @@
 | 发布下一版 | `$release-eslint-config 发布下一版` |
 | 继续指定版本 | `$release-eslint-config 继续发布 0.1.0` |
 
-合并需要用户对具体 PR 给出明确指令。首发时如需登录 npm 或完成双因素认证，请在本机完成，随后用同一版本继续。
+合并需要用户对具体 PR 给出明确指令。首发时按[首次启用流程](./release.md#首次启用-trusted-publishing)建立信任。后续版本直接走[正式发布](./release.md#正式发布)，无需本地 npm 登录。完整发版在验收通过后同步本地 main，清理已合入的本地分支和本次发布 PR 的远端源分支。仅检查或准备 PR 时跳过清理。
 
 ## 日常开发
 
@@ -93,24 +93,24 @@ mise run check:release
 
 ## 首次启用 Trusted Publishing
 
-首次推送正式标签前，确认 GitHub 仓库已公开、[发布工作流](../.github/workflows/publish.yml)已合入 main，且 `package.json` 中没有 `private: true`。由有相应权限的维护者完成以下配置。
+首次推送正式标签前，确认 GitHub 仓库已公开、[发布工作流](../.github/workflows/publish.yml)已合入 main，且 `package.json` 中没有 `private: true`。先暂存临时清单以创建包名，再绑定信任，推送正式标签，等待 GitHub Actions 发布。**正式版通过 npm 验收后才撤销临时暂存项**。本地不构建或上传正式发布包。
 
 ### GitHub 发布权限
 
 - 在仓库 Settings → Environments 创建 `npm`，将部署来源限制为 **Tags** 下的 `v*`，不开放分支部署。要实现全自动发布，不设置人工审批步骤。
-- 在仓库 Rulesets 中保护 `v*` 标签，只让发布维护者创建，禁止更新和删除。标签推送会执行标签指向的工作流，应限制创建权限。
+- 用两条启用的 Ruleset 保护 `v*` 标签。创建限制只允许仓库管理员绕过，更新和删除限制不设例外。管理员推送时可能看到创建限制的绕过提示，需核对远端标签及实际触发的工作流。
 - 使用 GitHub 托管的 Ubuntu runner。只有 `publish` 作业申请 `id-token: write`，不配置 `NPM_TOKEN` 或 `NODE_AUTH_TOKEN`。
 
 ### 首次创建 npm 包名
 
-若 npm 已有该包且当前账号有维护权限，跳过本节。首次创建时，先在官方源登录拥有 `@jxsylar` 权限且启用了双因素认证的账号。即使默认源是镜像，也要对官方源执行登录和身份检查。
+已有正式版本时跳过初始化。首次创建或恢复中断的初始化时，在官方源核对账号和暂存列表。若 `npm whoami` 返回 `E401`，执行 `mise exec -- npm login --auth-type=web --registry=https://registry.npmjs.org/`，在浏览器完成登录后重新检查。账号需有 `@jxsylar` 维护权限并启用双因素认证。
 
 ```bash
-mise exec -- npm login --registry=https://registry.npmjs.org/
 mise exec -- npm whoami --registry=https://registry.npmjs.org/
+mise exec -- npm stage list @jxsylar/eslint-config --registry=https://registry.npmjs.org/ --json
 ```
 
-[首次暂存新包](https://docs.npmjs.com/staged-publishing/)会立即公开 npm 生成的 `0.0.0-stage` 占位版本。暂存项只含临时清单，版本使用 `0.0.0-bootstrap`，避免占用正式的 `0.1.0`。在项目根目录执行以下一次性操作。
+[首次暂存新包](https://docs.npmjs.com/staged-publishing/)会公开 npm 生成的 `0.0.0-stage` 占位版本。**已有占位版本或暂存项时不要重复暂存**。包级查询可能暂时返回 404，可用[占位版本接口](https://registry.npmjs.org/@jxsylar%2feslint-config/0.0.0-stage)和暂存列表交叉核对。遇到网络或权限错误先排查。仅在确认包名尚未创建且没有待处理项时，从项目根目录执行以下命令。临时目录只含清单，不含项目源码或构建产物。
 
 ```bash
 (
@@ -122,11 +122,11 @@ mise exec -- npm whoami --registry=https://registry.npmjs.org/
 )
 ```
 
-记录返回的暂存 ID。不要批准 `0.0.0-bootstrap`。核对包名和版本后，用 `mise exec -- npm stage reject <暂存ID> --registry=https://registry.npmjs.org/` 清除该暂存项。已有占位版本时，直接进入信任配置。
+记录暂存 ID，核对包名、版本 `0.0.0-bootstrap` 和标签 `bootstrap`。保留暂存项并进入信任配置，任何阶段都不要批准它。首发时曾因提前撤销唯一暂存项，导致占位版本及包管理接口均返回 404。若发生这种情况，先核实没有正式版本、正式标签和待处理项，再重新暂存并核对信任关系。
 
 ### 绑定 npm 信任关系
 
-在首发准备就绪后，使用 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) 绑定以下配置。npm 要求新配置在两天内成功发布一次，过期后需删除并重新创建。
+在首发准备就绪后，使用 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) 绑定以下配置。恢复操作时先用 `npm trust list` 核对已有配置，匹配时直接复用。npm 要求新配置在两天内成功发布一次，过期后需删除并重新创建。
 
 ```bash
 mise exec -- npm trust github @jxsylar/eslint-config \
@@ -137,9 +137,11 @@ mise exec -- npm trust list @jxsylar/eslint-config --registry=https://registry.n
 
 也可在 npm 包的 Settings → Trusted publishing 中选择 GitHub Actions。Owner 填 `jxsylar`，Repository 填 `eslint-config`，Workflow filename 只填 `publish.yml`，Environment 填 `npm`，勾选 **Allow npm publish**。各字段须与工作流完全匹配。
 
+登录、信任配置和撤销暂存项可能分别要求浏览器验证。在交互式终端按提示回车，由维护者在 npm 页面完成验证。若页面未打开或已失效，取消旧请求，先核对操作是否已生效。仍未生效时只重试当前操作，macOS 可追加 `--browser=/usr/bin/open`。不要在聊天或日志中转发验证链接、凭据或验证码。
+
 ## 正式发布
 
-1. 更新 `package.json` 的稳定版本号，将[变更记录](../CHANGELOG.md)中的标题转正，例如 `## 0.1.0`。在 PR 中确认 `Package checks` 通过，合入 main。
+1. 更新 `package.json` 的稳定版本号，将[变更记录](../CHANGELOG.md)中的标题转正，例如 `## 0.1.0`。在 PR 中确认 `Package checks` 通过，合入 main 后等待合并提交的检查也通过。首发时在此完成[信任配置](./release.md#首次启用-trusted-publishing)，保留临时暂存项。
 2. 执行 `git fetch --prune origin`，用 `git log --first-parent origin/main` 核对通过检查的发布提交。将 `version` 设为该提交的包版本号（例如 `0.1.0`），将 `sha` 设为该提交的完整 SHA。确认 npm 没有该版本且远端没有同名标签。若本地已有同名标签，先核实来源和目标，确认无误才可复用。以下命令会触发公开发布。
 
    ```bash
@@ -159,21 +161,76 @@ mise exec -- npm trust list @jxsylar/eslint-config --registry=https://registry.n
 3. 查看 Actions → Publish to npm。工作流仅处理本公开仓库新建的稳定标签。分支推送、预发布标签、强制移动和删除标签都不会发布。
    - `prepare` 运行 `mise run release:prepare`。[来源检查](../scripts/check-publish.mjs)核对包名、版本、标签、事件 SHA、远端引用、干净检出、main 第一父链和变更记录。随后运行完整的 `check:release`，上传经 npm 消费者实际安装的归档，将 SHA-256 传给下一作业。
    - `publish` 在独立 runner 下载同一份归档，执行 `mise run publish`。重新核对来源与 SHA-256 后，通过 OIDC 将归档和 provenance 发布到 npm 公共源。作业不安装项目依赖，不重新编译。直接从源码目录运行 `npm publish` 会被 `prepublishOnly` 拦截。
-4. 执行[发布后验收](./release.md#发布后验收)，确认来源证明和消费者行为。
+4. 执行[发布后验收](./release.md#发布后验收)，确认来源证明和消费者行为，再完成[发布收尾](./release.md#发布收尾)。
 
-失败重试前先查询目标版本。版本已上线时不要重复发布。若未上线且标签和源码仍正确，可在 GitHub 重跑失败的作业。归档保留三天，过期后重跑整个工作流。若需修正发布提交，使用新版本及新标签，保留原标签。
+失败或中断后先核对发布作业日志和目标版本。若 npm 已接收归档，继续验收，即使工作流随后失败也不重发。仅在确认发布失败、npm 未接收该版本且标签和源码正确时，才重跑失败作业。归档保留三天，过期后重跑整个工作流。若需修正发布提交，使用新版本及新标签，保留原标签。
 
 ## 发布后验收
 
 将 `version` 设为已核对的正式版本号，不含 `v`。从仓库根目录查询 npm 官方源，核对版本、完整性摘要和来源证明。新版本应成为 `latest`，复核历史版本时允许该标签已前移。
 
 ```bash
-mise exec -- npm view "@jxsylar/eslint-config@${version:?}" version dist.integrity dist.attestations dist-tags.latest --registry=https://registry.npmjs.org/
+mise exec -- npm view "@jxsylar/eslint-config@${version:?}" version dist.integrity dist.attestations dist-tags.latest --prefer-online --registry=https://registry.npmjs.org/
 ```
+
+若日志显示 npm 正在处理或已接收版本，包信息可能仍显示占位版或返回 404。首发时约 5 分钟后才查到正式版，之后下载归档还短暂返回 404。每隔 15 至 30 秒重试尚未通过的查询或安装，建议观察 10 分钟。超时后保留原标签和暂存项，报告待验收的步骤并从此处恢复。不要据此重跑发布、重推标签或重新暂存。
 
 在仓库外的临时空目录中使用项目指定的 Node.js 和 npm，初始化 ESM 项目，按以下步骤验收。完成后只清理本次创建的目录。
 
-1. 执行 `npm install -D --ignore-scripts --registry=https://registry.npmjs.org/ "@jxsylar/eslint-config@${version:?}" eslint@10 typescript@6.0`。对照 `package-lock.json` 中该包的版本和 integrity，确认安装的是刚才查询的归档。
+1. 执行 `npm install -D --ignore-scripts --registry=https://registry.npmjs.org/ "@jxsylar/eslint-config@${version:?}" eslint@10 typescript@6.0`。对照 `package-lock.json` 中该包的版本和 integrity。若本次 Actions 的 `npm-package` 归档仍可下载，在下载目录对 `release.tgz` 执行 `openssl dgst -sha512 -binary release.tgz | openssl base64 -A`，结果加上 `sha512-` 前缀应与 npm 和锁文件的摘要一致。
 2. 执行 [`npm audit signatures --json --include-attestations`](https://docs.npmjs.com/cli/v11/commands/npm-audit/#audit-signatures) 验证签名。找到 `verified` 中该包、该版本的 SLSA 来源证明，解码对应的 DSSE payload。核对工作流仓库为 `https://github.com/jxsylar/eslint-config`、路径为 `.github/workflows/publish.yml`、引用为目标标签，且 Git 提交与标签解析出的提交一致。仅有 `dist.attestations` 地址不足以证明验证通过。
 3. 使用 [README 基础示例](../README.md#javascript--typescript) 创建 `eslint.config.mjs`。在 `consumer.mts` 中从包名导入 `defineConfig` 和类型 `ConfigOptions`，用该类型声明选项并调用函数。执行 `npm exec --offline -- tsc --noEmit --strict --module nodenext --target ES2022 consumer.mts`，应无类型错误。
 4. 在 `sample.js` 写入 `export const equal = (a, b) => a == b;`，运行 `npm exec --offline -- eslint sample.js --format json`。应退出 1，只有一条 `eqeqeq` 错误且无解析错误。将 `==` 改为 `===` 后应退出 0，无诊断。
+
+## 发布收尾
+
+### 首发清理临时暂存项
+
+正式版成为 `latest` 且验收通过后，重新运行 `npm stage list` 核对本次暂存 ID、包名、版本 `0.0.0-bootstrap` 和标签 `bootstrap`。已清理则跳过。仅对确认匹配的项目执行以下命令，将 `stage_id` 设为核实过的 ID。
+
+```bash
+mise exec -- npm stage reject "${stage_id:?}" --registry=https://registry.npmjs.org/
+mise exec -- npm stage list @jxsylar/eslint-config --registry=https://registry.npmjs.org/ --json
+mise exec -- npm view @jxsylar/eslint-config dist-tags versions --prefer-online --registry=https://registry.npmjs.org/
+```
+
+确认该暂存项已消失，正式版仍是 `latest`。公开的 `0.0.0-stage` 可能仍列在版本历史中，保留即可。清理失败只重试清理，不重发正式版。
+
+### 同步本地 main 并清理分支
+
+每次完整发布验收通过后，在主检出检查 `git status --short --branch` 和 `git worktree list`。工作区干净、当前在本次发布分支或 main 且 main 未被其他工作树占用时，按顺序执行。使用正式发布时核准的提交 `sha`，恢复时从已验证的标签解析。任一步失败就停止本地清理，保留用户改动和分叉提交。
+
+```bash
+(
+  set -eu
+  git switch main
+  git pull --prune --ff-only origin main
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+  git merge-base --is-ancestor "${sha:?}" HEAD
+  git branch --merged main
+)
+```
+
+确认 HEAD 与 origin/main 相同且 main 包含发布提交，检查合入列表后在 main 执行 `git delete-merged-branches`。若用户限定了分支范围，只对已核实合入的指定分支执行 `git branch -d <分支名>`。用 `git branch -vv` 和 `git status --short --branch` 复核。不要强删或移动发布标签。
+
+### 清理发布 PR 的远端源分支
+
+本地清理后，用 `gh pr view <编号> -R jxsylar/eslint-config --json state,baseRefName,headRefName,headRefOid,mergeCommit,isCrossRepository` 核对本次发布 PR。仅清理本仓库已合入 main 的 PR 源分支。确认合并提交与发布记录一致，分支未受保护且没有其他打开的 PR 使用它。远端已删除时跳过。不要批量删除其他远端分支。
+
+将 `branch` 和 `head_sha` 分别设为该 PR 的 `headRefName` 和 `headRefOid`。使用合入时的源分支完整 SHA 校验远端，防止检查后出现新提交。若分支已前移、提交不在 origin/main 上或删除被拒绝，保留分支并报告原因，不用新的 SHA 重试。
+
+```bash
+(
+  set -eu
+  ref="refs/heads/${branch:?}"
+  git check-ref-format "$ref"
+  test "$branch" != main
+  test "$(git rev-parse --verify "refs/remotes/origin/$branch")" = "${head_sha:?}"
+  git merge-base --is-ancestor "$head_sha" origin/main
+  git -c push.followTags=false push --force-with-lease="$ref:$head_sha" origin ":$ref"
+  git fetch --prune origin
+  git ls-remote --heads origin "$ref" refs/heads/main
+)
+```
+
+最后一次查询应只返回 `refs/heads/main`。若仍有同名分支，先查明是否被重新创建。
