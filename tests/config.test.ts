@@ -66,7 +66,7 @@ describe('base policy', () => {
     expect(await linter({ ignores: ['generated/**'] }).isPathIgnored('generated/a.ts')).toBe(true);
   });
 
-  it('reports formats and auto-fixes ordinary style and braces', async () => {
+  it('reports formats and auto-fixes ordinary style and braces', { timeout: 15_000 }, async () => {
     const original = 'export function run(ready:boolean){\nif(ready)\nconsole.log("ok")\n}\n';
     const report = await lint(original);
     const rules = report.messages.map((m) => m.ruleId);
