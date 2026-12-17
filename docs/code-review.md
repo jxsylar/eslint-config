@@ -20,8 +20,8 @@
 
 - 修改**规则、选项或文件范围**时，查看 [tests/config.test.ts](../tests/config.test.ts)。用 `calculateConfigForFile` 核对受影响路径的最终配置，用实际正反例核对规则 ID、级别和重复诊断。解析失败不能算作规则命中。涉及自动修复时检查修复后的代码和再次检查的结果。经典圈复杂度应在 15 通过、16 报错。
 - 对**日常源码改动**，按 [AGENTS.md](../AGENTS.md) 只把本轮新增或修改且仍存在的代码文件传给 ESLint。例如仅修改基础配置和对应测试时，运行 `mise exec -- pnpm exec eslint -- src/configs/base.ts tests/config.test.ts`。[eslint.config.mjs](../eslint.config.mjs) 加载 `dist/index.js`，核对构建产物是否对应本次源码。
-- 修改**共享规范**时，核对 [mise.toml](../mise.toml) 中 `mise run check` 的结果。它依次执行 `pnpm typecheck`、`pnpm build`、`pnpm lint` 和 `pnpm test:coverage`。[vitest.config.ts](../vitest.config.ts) 要求行、语句、分支、函数覆盖率各不低于 80%。构建后另用 `mise exec -- pnpm rules` 生成 [RULES.md](../RULES.md)，核对 [scripts/rules.mjs](../scripts/rules.mjs) 展开的五种配置及 [README.md](../README.md) 中的数量、选项和示例。
-- 修改**共享配置、依赖或打包方式**时，核对 `mise exec -- pnpm pack` 生成的同一份新 tarball 在独立消费者中的结果。按 [README 开发命令](../README.md#开发命令) 分别验证当前版本与 `--minimum` 组合，使用实际生成的文件名。[scripts/test-tarball.mjs](../scripts/test-tarball.mjs) 检查安装版本和部分 JS、TS、React 诊断。若修改类型导出，还应确认消费者能导入这些类型并通过编译。
+- 修改**共享规范**时，核对 [mise.toml](../mise.toml) 中 `mise run check` 的结果。它依次执行类型检查、清理构建、ESLint 和覆盖率测试。[vitest.config.ts](../vitest.config.ts) 要求行、语句、分支、函数覆盖率各不低于 80%。用 `mise run rules` 重新构建并生成 [RULES.md](../RULES.md)，核对 [scripts/rules.mjs](../scripts/rules.mjs) 展开的五种配置及 [README.md](../README.md) 中的数量、选项和示例。
+- 修改**共享配置、依赖或打包方式**时，按[发布门禁](./release.md#发布门禁)核对 npm 和 pnpm 的打包清单、独立消费者、规则快照和配置示例。[scripts/test-tarball.mjs](../scripts/test-tarball.mjs) 检查安装版本、类型导出和 JS、TS、React 诊断。
 - **仅改文档**时，核对命令、链接、规则名和适用范围，无需重跑构建与消费者验收。
 
 ## 报告发现

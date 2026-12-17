@@ -6,9 +6,10 @@ import { dirname, join, resolve } from 'node:path';
 import eslintPackage from 'eslint/package.json' with { type: 'json' };
 import typescriptPackage from 'typescript/package.json' with { type: 'json' };
 
-const [tarball, mode] = process.argv.slice(2);
-assert(tarball && (mode === undefined || mode === '--minimum'), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--minimum]');
+const [tarball, mode, ...extra] = process.argv.slice(2);
+assert(tarball && !extra.length && [undefined, '--minimum', '--npm'].includes(mode), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--minimum | --npm]');
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const manager = mode === '--npm' ? 'npm' : 'pnpm';
 const minimum = mode === '--minimum';
 const eslint = minimum ? '10.0.0' : eslintPackage.version;
 const typescript = minimum ? '5.9.3' : typescriptPackage.version;
@@ -21,8 +22,15 @@ const packageDir = join(cwd, 'node_modules', manifest.name);
 
 function verifyPackage() {
   const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, manifest.name);
+  assert.equal(pkg.version, manifest.version);
+  assert.equal(pkg.license, 'MIT');
+  assert.equal(pkg.publishConfig.access, 'public');
+  assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
+  assert(pkg.peerDependencies.typescript && !pkg.dependencies.typescript, 'TypeScript must be a peer');
   assert(pkg.peerDependencies.eslint && !pkg.dependencies.eslint, 'ESLint must be a peer');
   for (const name of [
+    'globals',
     'typescript-eslint',
     '@eslint/js',
     '@stylistic/eslint-plugin',
@@ -49,13 +57,19 @@ function verifyPackage() {
   }
 }
 
-function pnpm(args, expected = 0) {
-  const result = spawnSync('pnpm', args, { cwd, encoding: 'utf8' });
+function run(args, expected = 0) {
+  const result = spawnSync(manager, args, { cwd, encoding: 'utf8' });
   if (result.error) {
     throw result.error;
   }
-  assert.equal(result.status, expected, ['pnpm', ...args, result.stdout, result.stderr].join(' '));
+  const code = result.stderr.match(/\b(?:ERR_[A-Z_]+|E[A-Z]{3,})\b/)?.[0] ?? '';
+  assert.equal(result.status, expected, [manager, ...args, 'exit', result.status, code].join(' '));
   return result.stdout.trim();
+}
+
+function exec(args, expected = 0) {
+  const prefix = manager === 'npm' ? ['exec', '--offline', '--'] : ['exec'];
+  return run([...prefix, ...args], expected);
 }
 
 function write(path, content) {
@@ -77,7 +91,7 @@ const options: ConfigOptions = { environment: 'mixed', react };
 const configs: Linter.Config[] = [...shared(options), { rules: { 'no-console': 'warn' } }];
 export default defineConfig(configs, { files: ['src/**/*.ts'], extends: [shared()] });
 `);
-  pnpm(['exec', 'tsc', '--noEmit']);
+  exec(['tsc', '--noEmit']);
 }
 
 function branched(complexity) {
@@ -86,7 +100,7 @@ function branched(complexity) {
 }
 
 function lint(...files) {
-  const results = JSON.parse(pnpm(['exec', 'eslint', ...files, '--format', 'json'], 1));
+  const results = JSON.parse(exec(['eslint', ...files, '--format', 'json'], 1));
   for (const result of results) {
     assert.equal(result.fatalErrorCount, 0, JSON.stringify(result.messages));
   }
@@ -98,7 +112,7 @@ function lint(...files) {
 }
 
 function verifyLint() {
-  write('eslint.config.mjs', "import { defineConfig } from '@jxsylar/eslint-config';\nexport default defineConfig({ react: true });\n");
+  useExample('react');
   write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'ES2022', jsx: 'preserve' }, include: ['src', 'tests'] }));
   write('pass.js', branched(15));
   write('fail.js', branched(16) + "export const fn = new Function('return 1');\n");
@@ -124,6 +138,17 @@ function useExample(name) {
 
 const typedSample = 'export const kind = (x: any) => typeof x;\nvoid Promise.resolve(1);\n';
 const typedErrors = ['@typescript-eslint/no-explicit-any', '@typescript-eslint/no-floating-promises'];
+
+function verifyQuickStart() {
+  write('src/App.jsx', 'export function App() {\n  return <div />;\n}\nexport function helper() {\n  return 42;\n}\n');
+  for (const name of ['base', 'react', 'vite']) {
+    useExample(name);
+    const config = JSON.parse(exec(['eslint', '--print-config', 'src/App.jsx']));
+    assert.equal(config.rules['react-hooks/rules-of-hooks']?.[0], name === 'base' ? undefined : 2);
+    assert.equal(config.rules['react-refresh/only-export-components']?.[0], name === 'vite' ? 2 : undefined);
+  }
+  assert.deepEqual(lint('src/App.jsx')('src/App.jsx').map((m) => m.ruleId), ['react-refresh/only-export-components']);
+}
 
 function verifyOverrides() {
   useExample('overrides');
@@ -161,8 +186,8 @@ function verifyMonorepo() {
   assert.deepEqual(messages('packages/api/src/env.js').map((m) => [m.ruleId, m.line]), [['no-undef', 1]]);
   assert(messages('packages/web/src/List.jsx').some((m) => m.ruleId === '@eslint-react/no-missing-key'));
   assert.deepEqual(messages('packages/api/src/List.jsx'), []);
-  assert.equal(pnpm(['exec', 'eslint', '--print-config', 'packages/web/tmp/a.js']), 'undefined');
-  const api = JSON.parse(pnpm(['exec', 'eslint', '--print-config', 'packages/api/tmp/a.js']));
+  assert.equal(exec(['eslint', '--print-config', 'packages/web/tmp/a.js']), 'undefined');
+  const api = JSON.parse(exec(['eslint', '--print-config', 'packages/api/tmp/a.js']));
   assert.equal(api.rules['no-console'][0], 1);
 }
 
@@ -177,7 +202,7 @@ function verifyPlugin() {
 
 function verifyPreset() {
   // 基础验收完成后才安装示例直接导入的依赖，避免掩盖本包缺少运行时依赖的问题。
-  pnpm(['add', '-D', '--prefer-offline', 'typescript-eslint@' + manifest.dependencies['typescript-eslint']]);
+  run(['add', '-D', '--prefer-offline', '--ignore-scripts', 'typescript-eslint@' + manifest.dependencies['typescript-eslint']]);
   useExample('preset');
   write('tools/job.ts', typedSample);
   write('src/job.ts', typedSample);
@@ -192,21 +217,25 @@ try {
     name: 'eslint-config-consumer',
     private: true,
     type: 'module',
-    packageManager: manifest.packageManager,
+    packageManager: manager === 'pnpm' ? manifest.packageManager : undefined,
     devDependencies: { [manifest.name]: 'file:config.tgz', eslint, typescript },
   }));
-  pnpm(['install', '--prefer-offline']);
+  const flags = manager === 'npm' ? ['--strict-peer-deps', '--no-audit', '--no-fund'] : ['--strict-peer-dependencies'];
+  run(['install', '--prefer-offline', '--ignore-scripts', ...flags]);
   verifyPackage();
-  assert.equal(pnpm(['exec', 'node', '--version']), process.version);
-  assert.equal(pnpm(['exec', 'eslint', '--version']), 'v' + eslint);
-  assert.equal(pnpm(['exec', 'tsc', '--version']), 'Version ' + typescript);
+  if (manager === 'pnpm') {
+    assert.equal(exec(['node', '--version']), process.version);
+  }
+  assert.equal(exec(['eslint', '--version']), 'v' + eslint);
+  assert.equal(exec(['tsc', '--version']), 'Version ' + typescript);
   verifyTypes();
+  verifyQuickStart();
   verifyLint();
   verifyOverrides();
   verifyMonorepo();
   verifyPlugin();
   verifyPreset();
-  console.log(`Tarball consumer passed on Node ${process.version}, ESLint ${eslint}, TypeScript ${typescript}`);
+  console.log(`${manager} consumer passed on Node ${process.version}, ESLint ${eslint}, TypeScript ${typescript}`);
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }

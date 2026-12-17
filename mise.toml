@@ -2,5 +2,65 @@
 node = "26.15.0"
 pnpm = "12.28.0"
 
+[tasks.setup]
+run = "pnpm install --frozen-lockfile"
+
+[tasks.build]
+run = ["pnpm run clean", "pnpm run build"]
+
+[tasks.rules]
+run = [{ task = "build" }, "pnpm run rules"]
+
+[tasks."check:rules"]
+run = [{ task = "build" }, "pnpm run rules:check"]
+
 [tasks.check]
-run = "pnpm typecheck && pnpm build && pnpm lint && pnpm test:coverage"
+run = [
+  "pnpm run typecheck",
+  { task = "build" },
+  "pnpm run lint",
+  "pnpm run test:coverage",
+]
+
+[tasks."check:package"]
+description = "校验 npm、pnpm 打包内容及三套独立消费者"
+shell = "bash -eu -o pipefail -c"
+run = [
+  "pnpm run clean",
+  '''
+  dir=$(mktemp -d)
+  trap 'rm -r -- "$dir"' EXIT
+
+  npm pack --pack-destination "$dir"
+  npm_archives=("$dir"/*.tgz)
+  pnpm run check:archive "${npm_archives[@]}"
+  pnpm run rules:check
+  pnpm run test:consumer "${npm_archives[0]}" --npm
+
+  # 模拟旧文件残留，确认原生打包只收录声明的产物。
+  stale=$(mktemp -d dist/obsolete.XXXXXXXX)
+  trap 'rm -r -- "$dir" "$stale"' EXIT
+  echo 'export {};' > "$stale/old.js"
+  pnpm pack --out "$dir/pnpm.tgz"
+  pnpm run check:archive "$dir/pnpm.tgz"
+  pnpm run test:consumer "$dir/pnpm.tgz"
+  mise exec node@24.0.0 -- pnpm run test:consumer "$dir/pnpm.tgz" --minimum
+  ''',
+]
+
+[tasks."check:release"]
+description = "验证锁文件、代码质量、规则快照和消费者，完成后不发布"
+run = [
+  { task = "setup" },
+  { task = "check" },
+  { task = "check:package" },
+]
+
+[tasks.publish]
+description = "核对正式版本与来源，质量门禁通过后发布到 npm"
+shell = "bash -eu -o pipefail -c"
+run = [
+  "pnpm run check:publish",
+  { task = "check:release" },
+  "RELEASE_CHECKS_PASSED=1 npm publish",
+]

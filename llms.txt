@@ -4,7 +4,7 @@
 
 ## 选择配置
 
-- [安装](./README.md#安装) 和 [环境要求](./README.md#环境要求) — 确认消费项目提供的 ESLint 和 TypeScript 版本。
+- [安装](./README.md#安装) 和 [环境要求](./README.md#环境要求) — 检查 Node.js、ESLint 和 TypeScript 版本。当前不支持 TypeScript 7，仅提供 ESM 入口。
 - [使用](./README.md#使用) — 从 JS/TS、React、React + Vite 中选择。仅在使用 React 的项目启用 React 规则。
 - [配置接口](./README.md#配置接口) — 核对 `react`、`environment`、`rootDir`、`ignores` 的类型和默认值。
 - [消费者最佳实践](./README.md#消费者最佳实践) — 保留项目已有配置。将项目规则追加在共享配置之后，勿向本包的 `defineConfig` 传入 `rules` 或 `overrides`。
@@ -16,6 +16,7 @@
 - [注册项目插件](./README.md#注册项目插件) — 添加自定义规则前，检查插件命名空间是否已经注册。
 - [组合第三方预设](./README.md#组合第三方预设) — 为未纳入 TS 项目的脚本局部关闭类型感知检查。
 - [注意事项](./README.md#注意事项) — 排查全局变量、忽略路径和类型服务错误。
+- [常见问题](./README.md#常见问题) — 查看安装版本，排查 peer 冲突、模块导入失败和规则覆盖问题。
 
 ## 验证配置
 

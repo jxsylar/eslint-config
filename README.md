@@ -12,13 +12,23 @@
 | ESLint | ≥ 10.0.0 < 11 |
 | TypeScript | ≥ 5.9.3 < 6.1 |
 
+本包仅提供 ESM 入口，使用 `import` 和 ESLint Flat Config。可检查 CommonJS 源文件（`.cjs`、`.cts`）。不支持用 `require()` 加载本包，也不支持旧版 `.eslintrc`。
+
 ## 安装
 
-将 `pnpm pack` 生成的 tarball 放入项目目录：
+目标分发渠道为 npm 公共 registry。以下命令适用于正式发布后，发布前的本地验收见源码仓库的 `docs/release.md`。
 
 ```bash
-pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
+pnpm add -D @jxsylar/eslint-config eslint@10 typescript@6.0
 ```
+
+使用 npm 时执行以下命令。
+
+```bash
+npm install -D @jxsylar/eslint-config eslint@10 typescript@6.0
+```
+
+**暂不支持 TypeScript 7。** 当前类型感知检查依赖 `typescript-eslint`，支持 TypeScript 5.9.3 和 6.0.x。已有 TypeScript 7 的项目直接安装可能出现 `ERESOLVE`。请在兼容的 TypeScript 版本下接入，避免强制跳过 peer 依赖检查。
 
 消费项目提供 ESLint 和 TypeScript。本包通过 `dependencies` 安装预设、插件和解析器所需的依赖。只有在消费项目的配置中直接导入其他包时，才需要将它们列为项目的直接依赖，例如[组合第三方预设](#组合第三方预设)中的 `typescript-eslint`。
 
@@ -36,6 +46,7 @@ pnpm add -D ./jxsylar-eslint-config-0.1.0.tgz eslint@10 typescript@6.0
 
 ### JavaScript / TypeScript
 
+<!-- consumer:base -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
@@ -45,6 +56,7 @@ export default defineConfig();
 
 ### React
 
+<!-- consumer:react -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
@@ -54,12 +66,24 @@ export default defineConfig({ react: true });
 
 ### React + Vite
 
+<!-- consumer:vite -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
 import { defineConfig } from '@jxsylar/eslint-config';
 
 export default defineConfig({ react: { vite: true } });
 ```
+
+## 配置接口
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| react | boolean 或 ReactOptions | false | 启用 React 规则，ReactOptions 的 vite 默认为 false |
+| rootDir | string | process.cwd() | TypeScript 的 `tsconfigRootDir`，支持绝对路径和相对于当前工作目录的路径 |
+| environment | browser、node、mixed | mixed | 全局变量环境 |
+| ignores | string[] | [] | 追加全局忽略路径 |
+
+支持导出 `ConfigOptions` 和 `ReactOptions` 类型。
 
 ## 规则集
 
@@ -180,17 +204,6 @@ export function normalize(value: unknown) {
 ## 圈复杂度检查
 
 基础配置对 JS、JSX、MJS、CJS、TS、TSX、MTS、CTS 启用 ESLint 原生规则 `complexity: ['error', { max: 15, variant: 'classic' }]`。函数从 1 条路径起算。条件判断、循环、非 default 的 switch case、catch、三元表达式、短路逻辑、可选链和默认参数等会增加路径数。单函数 CC 为 15 时允许通过，从 16 起报 Error。详见 [ESLint complexity](https://eslint.org/docs/latest/rules/complexity)。
-
-## 配置接口
-
-| 参数 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| react | boolean 或 ReactOptions | false | 启用 React 规则，ReactOptions 的 vite 默认为 false |
-| rootDir | string | process.cwd() | TypeScript 的 `tsconfigRootDir`，支持绝对路径和相对于当前工作目录的路径 |
-| environment | browser、node、mixed | mixed | 全局变量环境 |
-| ignores | string[] | [] | 追加全局忽略路径 |
-
-支持导出 `ConfigOptions` 和 `ReactOptions` 类型。
 
 ## 消费者最佳实践
 
@@ -330,24 +343,13 @@ pnpm exec eslint -- src/app.ts src/components/Button.tsx
 pnpm exec eslint --fix -- src/app.ts src/components/Button.tsx
 ```
 
-## 开发命令
+## 常见问题
 
-以下命令供本包维护者在源码仓库中执行。消费项目请参考[文件检查与修复](#文件检查与修复)。
+- **安装时报 `ERESOLVE`**　先对照[环境要求](#环境要求)和[安装](#安装)检查 ESLint 与 TypeScript 的版本。可用 `npm ls @jxsylar/eslint-config eslint typescript` 或 `pnpm list @jxsylar/eslint-config eslint typescript` 查看已安装版本。
+- **加载时报 `ERR_PACKAGE_PATH_NOT_EXPORTED`**　请从包名导入 `defineConfig`，避免 `require()` 或直接导入 `dist` 内的文件。
+- **找不到 TypeScript 项目**　检查 `tsconfig.json` 是否收录目标文件，再核对执行目录和 `rootDir`。独立脚本见[组合第三方预设](#组合第三方预设)。
+- **规则覆盖没有生效**　运行 `pnpm exec eslint --print-config <文件路径>`，按[追加规则与局部覆盖](#追加规则与局部覆盖)核对匹配范围和配置顺序。
 
-```bash
-mise install
-pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm build
-pnpm lint
-pnpm test:coverage
-pnpm rules
-pnpm pack
-```
+## 许可证
 
-Lines、Statements、Functions、Branches 覆盖率阈值均为 80%。在仓库根目录用同一份新 tarball 运行两套独立消费者验收。默认使用仓库实际安装的 ESLint 和 TypeScript 版本，`--minimum` 使用最低支持版本。脚本会在 `skipLibCheck: false` 下编译公开 API，随后直接运行随包 README 的四个消费者最佳实践示例。维护示例时请保留代码块前的 `consumer:` 标记，并同步更新仓库中 `scripts/test-tarball.mjs` 的行为断言。
-
-```bash
-mise exec -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz
-mise exec node@24.0.0 -- node scripts/test-tarball.mjs ./jxsylar-eslint-config-0.1.0.tgz --minimum
-```
+[MIT](./LICENSE)
