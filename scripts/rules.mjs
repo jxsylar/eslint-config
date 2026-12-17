@@ -1,7 +1,7 @@
 import { ESLint } from 'eslint';
 import { readFile, writeFile } from 'node:fs/promises';
 import { inspect } from 'node:util';
-import { defineConfig } from '../dist/index.js';
+import { defineConfig } from '../src/index.ts';
 
 const scenarios = [
   { label: 'JS', name: 'JavaScript', file: 'src/example.js', options: {} },

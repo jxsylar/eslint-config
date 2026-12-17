@@ -15,9 +15,11 @@ mise run setup
 mise run check
 ```
 
-`check` 依次检查类型、清理并编译、运行 ESLint、执行 Vitest。覆盖率以 [vitest.config.ts](../vitest.config.ts) 的 `src/**/*.ts` 为准，行、语句、分支、函数四项各自至少 80%。任意一项不足即失败。
+安装依赖后，仓库的 [ESLint 配置](../eslint.config.mjs) 直接加载 TypeScript 源码，无需构建 `dist/`。使用项目指定的 Node.js 版本运行编辑器的 ESLint 服务。
 
-单独构建用 `mise run build`。用 `mise run check:rules` 重新构建并检查规则清单。有意调整规则时，用 `mise run rules` 重新构建并生成 [RULES.md](../RULES.md)，审阅差异并同步 [README](../README.md#规则集)。
+`check` 依次检查类型、运行 ESLint、清理并编译、执行 Vitest。覆盖率以 [vitest.config.ts](../vitest.config.ts) 的 `src/**/*.ts` 为准，行、语句、分支、函数四项各自至少 80%。任意一项不足即失败。
+
+单独构建用 `mise run build`。用 `mise run check:rules` 直接从源码检查规则清单。有意调整规则时，用 `mise run rules` 生成 [RULES.md](../RULES.md)，审阅差异并同步 [README](../README.md#规则集)。
 
 ## GitHub Actions 依赖
 
@@ -63,7 +65,7 @@ mise run check:release
 本地和 [GitHub Actions](../.github/workflows/check.yml) 共用此命令。PR、推送到 main 和手动运行 check.yml 均只做检查。门禁依次完成以下步骤，任何一步失败都会停止后续步骤。
 
 1. 按冻结锁文件安装依赖，运行 `mise run check`。
-2. 进入 `mise run check:package`，清理 `dist/`，执行 `npm pack` 并核对文件清单。从构建结果计算五种配置，逐项比较 RULES.md 的级别与规则参数和 README 的启用数量。用 npm 在独立项目安装并验证该包。
+2. 进入 `mise run check:package`，清理 `dist/`，执行 `npm pack` 并核对文件清单。从源码计算五种配置，逐项比较 RULES.md 的级别与规则参数和 README 的启用数量。用 npm 在独立项目安装并验证该包。
 3. 模拟过期 JS 残留，执行 `pnpm pack`，再次核对文件清单，确保只包含预期 JS、声明、许可证、元数据和消费者文档。用 pnpm 在当前版本和最低版本（Node 24.0.0、ESLint 10.0.0、TypeScript 5.9.3）下分别安装并验证同一份产物。
 
 三套独立消费者都校验依赖、公开导出、类型、文档导航和七个 README 示例。示例前的 `consumer:` 标记由 [验收脚本](../scripts/test-tarball.mjs) 读取。日常检查完成后清理临时包与消费者目录。正式发布时额外保留通过验证的 npm 归档。

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ESLint } from 'eslint';
 import { expect, it } from 'vitest';
-import { defineConfig } from '../src/index.js';
+import { defineConfig } from '../src/index.ts';
 
 it('documents the unbounded list size as a reusable JavaScript option', async () => {
   const id = '@stylistic/list-style';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
-import { defineConfig as shared } from '../src/index.js';
+import { defineConfig as shared } from '../src/index.ts';
 
 function consumer(configs: Linter.Config[], fix = false) {
   return new ESLint({ overrideConfigFile: true, overrideConfig: configs, fix });

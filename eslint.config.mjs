@@ -1,4 +1,4 @@
-import { defineConfig } from './dist/index.js';
+import { defineConfig } from './src/index.ts';
 
 export default defineConfig({
   environment: 'node',

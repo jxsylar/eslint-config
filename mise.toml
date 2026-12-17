@@ -9,16 +9,16 @@ run = "pnpm install --frozen-lockfile"
 run = ["pnpm run clean", "pnpm run build"]
 
 [tasks.rules]
-run = [{ task = "build" }, "pnpm run rules"]
+run = "pnpm run rules"
 
 [tasks."check:rules"]
-run = [{ task = "build" }, "pnpm run rules:check"]
+run = "pnpm run rules:check"
 
 [tasks.check]
 run = [
   "pnpm run typecheck",
-  { task = "build" },
   "pnpm run lint",
+  { task = "build" },
   "pnpm run test:coverage",
 ]
 

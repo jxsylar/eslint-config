@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig } from '../src/index.js';
+import { defineConfig } from '../src/index.ts';
 import { complexitySample } from './complexity.js';
-import type { ConfigOptions } from '../src/index.js';
+import type { ConfigOptions } from '../src/index.ts';
 
 let root = '';
 let count = 0;

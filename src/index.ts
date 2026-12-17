@@ -1,7 +1,7 @@
 import type { Linter } from 'eslint';
 import { defineConfig as flatConfig } from 'eslint/config';
-import { base } from './configs/base.js';
-import { reactConfig } from './configs/react.js';
+import { base } from './configs/base.ts';
+import { reactConfig } from './configs/react.ts';
 import type { ConfigOptions } from './types.js';
 
 export type { ConfigOptions, ReactOptions } from './types.js';
