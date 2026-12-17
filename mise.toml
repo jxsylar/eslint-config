@@ -45,6 +45,12 @@ run = [
   pnpm run check:archive "$dir/pnpm.tgz"
   pnpm run test:consumer "$dir/pnpm.tgz"
   mise exec node@24.0.0 -- pnpm run test:consumer "$dir/pnpm.tgz" --minimum
+
+  # 保留消费者实际装过的 npm 归档，发布作业不再重新构建。
+  if [[ "${KEEP_RELEASE_ARCHIVE:-}" == 1 ]]; then
+    mkdir -p .tmp
+    cp "${npm_archives[0]}" .tmp/release.tgz
+  fi
   ''',
 ]
 
@@ -56,11 +62,24 @@ run = [
   { task = "check:package" },
 ]
 
+[tasks."release:prepare"]
+description = "校验正式标签并验收待发布的 npm 归档"
+env = { KEEP_RELEASE_ARCHIVE = "1" }
+run = [
+  # pnpm run 在干净检出会自动安装依赖，来源检查应在任何依赖安装前完成。
+  "npm run check:publish",
+  { task = "check:release" },
+]
+
 [tasks.publish]
-description = "核对正式版本与来源，质量门禁通过后发布到 npm"
+description = "仅在 GitHub Actions 中通过 OIDC 发布已验收的 npm 归档"
 shell = "bash -eu -o pipefail -c"
 run = [
-  "pnpm run check:publish",
-  { task = "check:release" },
-  "RELEASE_CHECKS_PASSED=1 npm publish",
+  "npm run check:publish",
+  '''
+  [[ "${RELEASE_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] || { echo '缺少有效的验收摘要' >&2; exit 1; }
+  printf '%s  .tmp/release.tgz\n' "$RELEASE_SHA256" | sha256sum -c -
+  [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]] || { echo '缺少 GitHub OIDC 权限' >&2; exit 1; }
+  npm publish .tmp/release.tgz --access public --registry=https://registry.npmjs.org/ --provenance --ignore-scripts
+  ''',
 ]
