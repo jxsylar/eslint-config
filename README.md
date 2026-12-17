@@ -2,7 +2,9 @@
 
 适用于 JavaScript、TypeScript 和 React 的 ESLint Flat Config，提供中等严格的代码质量检查、类型感知检查及 ESLint Stylistic 格式规则。
 
-**Agent 修改消费项目的 ESLint 配置前，请先读 [llms.txt](./llms.txt)**，按任务查找[配置接口](#配置接口)、[消费者最佳实践](#消费者最佳实践)和[规则清单](./RULES.md)。
+**Agent 新建、修改或排查 ESLint 配置前，请先读已安装版本的 [llms.txt](./llms.txt)**。可将 [Agent 接入指引](#agent-接入)加入消费项目的 `AGENTS.md`。
+
+[安装](#安装) · [选择配置](#使用) · [TypeScript 项目配置](#typescript-项目配置) · [检查与修复](#文件检查与修复) · [局部覆盖](#追加规则与局部覆盖) · [规则清单](./RULES.md)
 
 ## 环境要求
 
@@ -14,35 +16,35 @@
 
 本包仅提供 ESM 入口，使用 `import` 和 ESLint Flat Config。可检查 CommonJS 源文件（`.cjs`、`.cts`）。不支持用 `require()` 加载本包，也不支持旧版 `.eslintrc`。
 
+**暂不支持 TypeScript 7。** 类型感知检查依赖 `typescript-eslint`，支持 TypeScript 5.9.3 和 6.0.x。已有 TypeScript 7 的项目直接安装可能出现 `ERESOLVE`，请先确认版本兼容，不要强制跳过 peer 依赖检查。
+
 ## 安装
 
-从 npm 公共 registry 安装本包、ESLint 和 TypeScript。
+沿用项目已有的包管理器，选择一条命令。若已安装符合[环境要求](#环境要求)的 ESLint 或 TypeScript，可从命令中省略对应依赖，保留现有版本。
 
-```bash
-pnpm add -D @jxsylar/eslint-config eslint@10 typescript@6.0
-```
-
-使用 npm 时执行以下命令。
-
-```bash
-npm install -D @jxsylar/eslint-config eslint@10 typescript@6.0
-```
-
-**暂不支持 TypeScript 7。** 当前类型感知检查依赖 `typescript-eslint`，支持 TypeScript 5.9.3 和 6.0.x。已有 TypeScript 7 的项目直接安装可能出现 `ERESOLVE`。请在兼容的 TypeScript 版本下接入，避免强制跳过 peer 依赖检查。
+| 包管理器 | 安装命令 |
+| --- | --- |
+| npm | `npm install -D @jxsylar/eslint-config eslint@10 typescript@6.0` |
+| pnpm | `pnpm add -D @jxsylar/eslint-config eslint@10 typescript@6.0` |
 
 消费项目提供 ESLint 和 TypeScript。本包通过 `dependencies` 安装预设、插件和解析器所需的依赖。只有在消费项目的配置中直接导入其他包时，才需要将它们列为项目的直接依赖，例如[组合第三方预设](#组合第三方预设)中的 `typescript-eslint`。
 
-如需让 Agent 在修改配置时主动查阅当前安装版本的文档，可在消费项目的 `AGENTS.md` 中加入以下一行。Monorepo 请按实际安装位置调整路径。
+### Agent 接入
+
+安装不会自动修改项目的协作说明。需要 Agent 持续遵循本包配置约定时，可将以下内容合并到消费项目的 `AGENTS.md`。Monorepo 请按实际安装位置调整路径。
 
 ```md
-- 新建、修改或排查 ESLint 配置前，先读 `node_modules/@jxsylar/eslint-config/llms.txt`，再按其中的链接查阅随包 README.md 和 RULES.md。
+## ESLint
+
+- 新建、修改或排查 ESLint 配置前，先读 `node_modules/@jxsylar/eslint-config/llms.txt`。
+- 按任务查阅同目录的 `README.md` 和 `RULES.md`，核对目标文件、所属 `tsconfig.json` 和规则 ID。
+- 沿用项目的包管理器，保留已有配置，将项目规则追加在共享配置之后。
+- 修改配置后，选一个不应受影响的文件作对照。比较它与目标文件的最终配置，再对两个文件运行 ESLint。
 ```
 
 ## 使用
 
-在项目根目录创建 `eslint.config.mjs`。
-
-已有 ESLint 配置或需要调整规则时，参见[消费者最佳实践](#消费者最佳实践)。
+新项目在根目录创建 `eslint.config.mjs`，从下面的基础、React、React + Vite 示例中选一个。已有 ESLint 配置时，按[消费者最佳实践](#消费者最佳实践)合并，保留项目原有的插件和局部规则。
 
 ### JavaScript / TypeScript
 
@@ -54,7 +56,29 @@ import { defineConfig } from '@jxsylar/eslint-config';
 export default defineConfig();
 ```
 
+纯 JavaScript 项目可直接[检查文件](#文件检查与修复)。检查 TS 或 TSX 前，先确认下面的项目配置。
+
+### TypeScript 项目配置
+
+默认启用类型感知检查。已有项目请沿用自己的 `tsconfig.json`，确认它收录了待检查的文件，包括测试和工具脚本。新建的 TypeScript 项目可在根目录使用以下最小配置，按实际目录调整 `include`。
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "noEmit": true
+  },
+  "include": ["src", "tests"]
+}
+```
+
+如果出现 `was not found by the project service`，先检查文件归属。调整 `rootDir` 不会把文件加入 TS 项目。确需排除的独立脚本可[局部关闭类型感知检查](#组合第三方预设)。
+
 ### React
+
+以下两个示例都要求项目已配置 React 和 JSX。使用 TSX 时，确认已安装与 React 匹配的 `@types/react`，并在所属 `tsconfig.json` 中配置 `compilerOptions.jsx`。若采用自动 JSX 运行时，可设为 `"react-jsx"`。已有框架项目沿用框架配置。
 
 <!-- consumer:react -->
 ```js
@@ -66,6 +90,8 @@ export default defineConfig({ react: true });
 
 ### React + Vite
 
+在[React 配置](#react)的基础上启用 Fast Refresh 检查。
+
 <!-- consumer:vite -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
@@ -73,6 +99,8 @@ import { defineConfig } from '@jxsylar/eslint-config';
 
 export default defineConfig({ react: { vite: true } });
 ```
+
+配置完成后，按[文件检查与修复](#文件检查与修复)验证实际生效的规则。
 
 ## 配置接口
 
@@ -306,7 +334,9 @@ export default [
 
 ### 组合第三方预设
 
-对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。消费者需直接安装 `typescript-eslint`，版本范围与本包保持一致，例如 `pnpm add -D 'typescript-eslint@~8.76.0'`。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
+对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
+
+下例直接导入 `typescript-eslint`，请在消费项目中安装与本包版本范围一致的依赖。使用 npm 时执行 `npm install -D 'typescript-eslint@~8.76.0'`，使用 pnpm 时执行 `pnpm add -D 'typescript-eslint@~8.76.0'`。
 
 <!-- consumer:preset -->
 ```js
@@ -323,11 +353,11 @@ export default defineConfig(
 );
 ```
 
-排查覆盖是否生效时，用 `pnpm exec eslint --print-config src/app.ts` 查看目标文件的最终配置，再对照一个不匹配的文件。检查文件是否被忽略、插件是否已启用、规则 ID 和参数是否正确。
+按[文件检查与修复](#文件检查与修复)对比 `tools/job.ts` 和 `src/app.ts`。前者应关闭 `@typescript-eslint/no-floating-promises`，后者应保留该规则。
 
 ## 注意事项
 
-- 默认启用类型感知检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。确需排除的工具脚本可参考[组合第三方预设](#组合第三方预设)。建议启用 TypeScript `strict`，并独立运行类型检查。
+- 建议启用 TypeScript `strict`，并独立运行类型检查。文件归属见 [TypeScript 项目配置](#typescript-项目配置)。
 - 检查 `Promise.resolve()` 等调用时，TypeScript 需要能解析 `Promise` 构造器。若出现 `TS2585`，请确认 `target` 或 `lib` 包含 ES2015 或更高版本的 Promise 声明。
 - 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
 - `mixed` 环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。标记后可以有多段后缀，例如 `app.server.test.js` 和 `app.config.dev.mjs`。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
@@ -336,19 +366,27 @@ export default defineConfig(
 
 ## 文件检查与修复
 
-Agent 日常开发只检查本次新增或修改的文件，已删除文件跳过。带空格的路径使用引号。
+从项目根目录运行，按已有包管理器选择一列。将 `src/app.ts` 换成实际文件，纯 JS 项目可用 `src/app.js`。路径含空格时加引号。
 
-```bash
-pnpm exec eslint -- src/app.ts src/components/Button.tsx
-pnpm exec eslint --fix -- src/app.ts src/components/Button.tsx
-```
+| 操作 | npm | pnpm |
+| --- | --- | --- |
+| 检查文件 | `npm exec -- eslint src/app.ts` | `pnpm exec eslint -- src/app.ts` |
+| 查看最终配置 | `npm exec -- eslint --print-config src/app.ts` | `pnpm exec eslint --print-config src/app.ts` |
+| 自动修复 | `npm exec -- eslint --fix src/app.ts` | `pnpm exec eslint --fix -- src/app.ts` |
+| TypeScript 类型检查 | `npm exec -- tsc --noEmit` | `pnpm exec tsc --noEmit` |
+
+首次接入时，可在临时的 `src/app.ts` 中写入 `export const enabled = (flag: number) => flag == 1;`。检查应报 `eqeqeq`，将 `==` 改为 `===` 后该错误应消失。若出现解析错误，先修复[项目配置](#typescript-项目配置)。
+
+修改局部规则后，对目标文件和一个不应受影响的文件分别运行 `--print-config`，核对插件、规则 ID、级别和参数，再对两个文件实际运行 ESLint。被忽略的文件不会得到正常的配置对象。Agent 日常检查只传本次新增或修改且仍存在的文件，跳过已删除文件。
 
 ## 常见问题
 
 - **安装时报 `ERESOLVE`**　先对照[环境要求](#环境要求)和[安装](#安装)检查 ESLint 与 TypeScript 的版本。可用 `npm ls @jxsylar/eslint-config eslint typescript` 或 `pnpm list @jxsylar/eslint-config eslint typescript` 查看已安装版本。
 - **加载时报 `ERR_PACKAGE_PATH_NOT_EXPORTED`**　请从包名导入 `defineConfig`，避免 `require()` 或直接导入 `dist` 内的文件。
-- **找不到 TypeScript 项目**　检查 `tsconfig.json` 是否收录目标文件，再核对执行目录和 `rootDir`。独立脚本见[组合第三方预设](#组合第三方预设)。
-- **规则覆盖没有生效**　运行 `pnpm exec eslint --print-config <文件路径>`，按[追加规则与局部覆盖](#追加规则与局部覆盖)核对匹配范围和配置顺序。
+- **找不到 TypeScript 项目**　按 [TypeScript 项目配置](#typescript-项目配置)检查文件归属，再核对执行目录和 `rootDir`。
+- **导入类型时报 `TS2792`**　若 TypeScript 5.9 使用了 `classic` 模块解析，请按项目运行环境选择支持包导出的模块解析方式。Node.js 项目可参考上面的 `NodeNext` 示例。
+- **TSX 报 `TS2875` 或 `TS7026`**　检查 [React 和 JSX 配置](#react)，确认类型检查能解析 JSX 运行时和元素类型。
+- **规则覆盖没有生效**　按[文件检查与修复](#文件检查与修复)查看最终配置，再对照[追加规则与局部覆盖](#追加规则与局部覆盖)核对匹配范围和配置顺序。
 
 ## 许可证
 

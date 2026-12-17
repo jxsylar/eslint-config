@@ -1,11 +1,18 @@
 # @jxsylar/eslint-config 消费者配置
 
-> 修改消费者的 `eslint.config.*` 前，先检查现有配置、目标文件路径及所属的 `tsconfig.json`。以下链接指向本包同一版本的文档。
+> 新建、修改或排查 `eslint.config.*` 时，以消费项目实际安装的版本为准。以下链接相对于本文件所在目录，无需读取维护仓库源码。
+
+## 开始前
+
+1. 查看消费项目的协作说明、`package.json` 和锁文件，沿用现有包管理器和脚本。确认本包安装在哪个工作区。需要长期指引时，参见 [Agent 接入](./README.md#agent-接入)。
+2. 找到现有 ESLint 配置，确认目标路径、文件类型和需要保留的覆盖项。选一个不应受影响的文件作对照。
+3. 检查[环境要求](./README.md#环境要求)和[安装命令](./README.md#安装)。仅提供 ESM 入口。支持 TypeScript 5.9.3 和 6.0.x，遇到 TypeScript 7 的 peer 冲突时说明原因，不要强制安装或擅自降级。
 
 ## 选择配置
 
-- [安装](./README.md#安装) 和 [环境要求](./README.md#环境要求) — 检查 Node.js、ESLint 和 TypeScript 版本。当前不支持 TypeScript 7，仅提供 ESM 入口。
-- [使用](./README.md#使用) — 从 JS/TS、React、React + Vite 中选择。仅在使用 React 的项目启用 React 规则。
+- [使用](./README.md#使用) — 纯 JS 或 TS 使用 `defineConfig()`。已有配置时保留插件和项目规则。
+- [TypeScript 项目配置](./README.md#typescript-项目配置) — 确认 TS、TSX 文件由所属 `tsconfig.json` 收录。新项目可用最小示例。已有项目保留原有编译设置。
+- [React](./README.md#react) — 仅在 React 项目启用 `react: true`，使用 Vite 时可改为 `react: { vite: true }`。TSX 还需核对 React 类型和 JSX 运行时。
 - [配置接口](./README.md#配置接口) — 核对 `react`、`environment`、`rootDir`、`ignores` 的类型和默认值。
 - [消费者最佳实践](./README.md#消费者最佳实践) — 保留项目已有配置。将项目规则追加在共享配置之后，勿向本包的 `defineConfig` 传入 `rules` 或 `overrides`。
 
@@ -20,4 +27,6 @@
 
 ## 验证配置
 
-在消费项目中对目标文件和一个不应受影响的文件分别运行 `pnpm exec eslint --print-config <文件路径>`，对比规则、插件和忽略状态。再按 [文件检查与修复](./README.md#文件检查与修复) 对具体文件运行 ESLint。
+1. 对目标文件和对照文件分别查看最终配置。npm 用 `npm exec -- eslint --print-config <文件路径>`，pnpm 用 `pnpm exec eslint --print-config <文件路径>`。核对忽略状态、插件、规则 ID、级别和参数。
+2. 按[文件检查与修复](./README.md#文件检查与修复)运行 ESLint，确认目标文件命中预期诊断，其他文件保持原行为。解析错误或文件被忽略不能证明规则生效。
+3. TS 或 TSX 项目另跑类型检查。报告检查过的路径、实际诊断和未验证项。日常开发仅检查本次新增或修改且仍存在的文件。
