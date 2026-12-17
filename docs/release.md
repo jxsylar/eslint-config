@@ -2,6 +2,19 @@
 
 `@jxsylar/eslint-config` 的正式发布由 [publish.yml](../.github/workflows/publish.yml) 处理。推送正式版本标签后，GitHub Actions 验收归档，再通过 npm Trusted Publishing 发布。开发分支可以独立运行验收，无须 npm 登录。
 
+## 通过项目 Skill 发版
+
+在本仓库中调用 [`$release-eslint-config`](../.agents/skills/release-eslint-config/SKILL.md)。Skill 会先检查已有 PR、远端标签和 npm 版本，再从未完成的步骤继续。
+
+| 目标 | 调用示例 |
+| --- | --- |
+| 查看状态 | `$release-eslint-config 只检查当前发布进度` |
+| 准备草稿 | `$release-eslint-config 准备下一版，停在草稿 PR` |
+| 发布下一版 | `$release-eslint-config 发布下一版` |
+| 继续指定版本 | `$release-eslint-config 继续发布 0.1.0` |
+
+合并需要用户对具体 PR 给出明确指令。首发时如需登录 npm 或完成双因素认证，请在本机完成，随后用同一版本继续。
+
 ## 日常开发
 
 本地和 CI 都从 [mise 任务](../mise.toml) 进入。`package.json` 中的每个脚本只执行一个操作，不调用 mise。任务顺序、运行时选择和失败中止由 mise 管理。打包检查还需要 Bash、`mktemp` 和 `tar`。
@@ -127,22 +140,40 @@ mise exec -- npm trust list @jxsylar/eslint-config --registry=https://registry.n
 ## 正式发布
 
 1. 更新 `package.json` 的稳定版本号，将[变更记录](../CHANGELOG.md)中的标题转正，例如 `## 0.1.0`。在 PR 中确认 `Package checks` 通过，合入 main。
-2. 同步远端并核对要发布的 main 提交。首次发布示例如下。确认目标提交后才执行最后两条命令，推送标签将触发公开发布。
+2. 执行 `git fetch --prune origin`，用 `git log --first-parent origin/main` 核对通过检查的发布提交。将 `version` 设为该提交的包版本号（例如 `0.1.0`），将 `sha` 设为该提交的完整 SHA。确认 npm 没有该版本且远端没有同名标签。若本地已有同名标签，先核实来源和目标，确认无误才可复用。以下命令会触发公开发布。
 
    ```bash
-   git fetch --prune origin --tags
-   git log -1 --oneline origin/main
-   git tag -a v0.1.0 origin/main -m 'v0.1.0'
-   git push origin refs/tags/v0.1.0
+   (
+     set -eu
+     tag="v${version:?}"
+     ref="refs/tags/$tag"
+     git rev-list --first-parent origin/main | grep -Fx "${sha:?}"
+     if ! git show-ref --verify --quiet "$ref"; then
+       git tag -a "$tag" "$sha" -m "$tag"
+     fi
+     test "$(git rev-parse --verify "$ref^{commit}")" = "$sha"
+     git -c push.followTags=false push origin "$ref:$ref"
+   )
    ```
 
 3. 查看 Actions → Publish to npm。工作流仅处理本公开仓库新建的稳定标签。分支推送、预发布标签、强制移动和删除标签都不会发布。
    - `prepare` 运行 `mise run release:prepare`。[来源检查](../scripts/check-publish.mjs)核对包名、版本、标签、事件 SHA、远端引用、干净检出、main 第一父链和变更记录。随后运行完整的 `check:release`，上传经 npm 消费者实际安装的归档，将 SHA-256 传给下一作业。
    - `publish` 在独立 runner 下载同一份归档，执行 `mise run publish`。重新核对来源与 SHA-256 后，通过 OIDC 将归档和 provenance 发布到 npm 公共源。作业不安装项目依赖，不重新编译。直接从源码目录运行 `npm publish` 会被 `prepublishOnly` 拦截。
-4. 在官方源核对版本及来源证明，再在空白项目安装该版本，复核导入、类型和诊断。
-
-   ```bash
-   mise exec -- npm view @jxsylar/eslint-config@0.1.0 version dist.integrity dist.attestations --registry=https://registry.npmjs.org/
-   ```
+4. 执行[发布后验收](./release.md#发布后验收)，确认来源证明和消费者行为。
 
 失败重试前先查询目标版本。版本已上线时不要重复发布。若未上线且标签和源码仍正确，可在 GitHub 重跑失败的作业。归档保留三天，过期后重跑整个工作流。若需修正发布提交，使用新版本及新标签，保留原标签。
+
+## 发布后验收
+
+将 `version` 设为已核对的正式版本号，不含 `v`。从仓库根目录查询 npm 官方源，核对版本、完整性摘要和来源证明。新版本应成为 `latest`，复核历史版本时允许该标签已前移。
+
+```bash
+mise exec -- npm view "@jxsylar/eslint-config@${version:?}" version dist.integrity dist.attestations dist-tags.latest --registry=https://registry.npmjs.org/
+```
+
+在仓库外的临时空目录中使用项目指定的 Node.js 和 npm，初始化 ESM 项目，按以下步骤验收。完成后只清理本次创建的目录。
+
+1. 执行 `npm install -D --ignore-scripts --registry=https://registry.npmjs.org/ "@jxsylar/eslint-config@${version:?}" eslint@10 typescript@6.0`。对照 `package-lock.json` 中该包的版本和 integrity，确认安装的是刚才查询的归档。
+2. 执行 [`npm audit signatures --json --include-attestations`](https://docs.npmjs.com/cli/v11/commands/npm-audit/#audit-signatures) 验证签名。找到 `verified` 中该包、该版本的 SLSA 来源证明，解码对应的 DSSE payload。核对工作流仓库为 `https://github.com/jxsylar/eslint-config`、路径为 `.github/workflows/publish.yml`、引用为目标标签，且 Git 提交与标签解析出的提交一致。仅有 `dist.attestations` 地址不足以证明验证通过。
+3. 使用 [README 基础示例](../README.md#javascript--typescript) 创建 `eslint.config.mjs`。在 `consumer.mts` 中从包名导入 `defineConfig` 和类型 `ConfigOptions`，用该类型声明选项并调用函数。执行 `npm exec --offline -- tsc --noEmit --strict --module nodenext --target ES2022 consumer.mts`，应无类型错误。
+4. 在 `sample.js` 写入 `export const equal = (a, b) => a == b;`，运行 `npm exec --offline -- eslint sample.js --format json`。应退出 1，只有一条 `eqeqeq` 错误且无解析错误。将 `==` 改为 `===` 后应退出 0，无诊断。

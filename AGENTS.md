@@ -7,7 +7,7 @@
 - `package.json` 每个脚本只执行一个操作，禁止用 `&&` 串联或直接、间接调用 mise。由 `mise.toml` 调用包脚本并编排任务，本地和 CI 统一使用 `mise run <任务>`。
 - 共享规范变更后运行 `mise run rules` 更新 RULES.md，运行 `mise run check:release` 验证完整门禁。它包含 `mise run check`（类型检查、ESLint、清理构建和覆盖率测试），四项覆盖率均不得低于 80%。
 - 用 `mise run check:package` 单独验证 npm 和 pnpm 的打包内容及独立消费者。完整门禁已包含此任务。
-- 正式版本按[发布流程](./docs/release.md#正式发布)从 main 创建版本标签。推送标签会触发 GitHub Actions 通过 npm Trusted Publishing 公开发布。
+- 准备、执行、恢复或核验 npm 发版时使用项目 Skill [`$release-eslint-config`](./.agents/skills/release-eslint-config/SKILL.md)。按[发布流程](./docs/release.md#正式发布)从 main 创建版本标签，推送标签会触发 GitHub Actions 公开发布。
 - 单函数经典圈复杂度超过 15 时必须修复。重构优先简化业务逻辑、减少嵌套、合并重复分支，避免仅为降低指标拆分函数。
 
 ## 代码审阅指南
