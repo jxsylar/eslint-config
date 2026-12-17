@@ -315,7 +315,7 @@
 @stylistic/keyword-spacing [JS, TS, React JS, React TS, React TS + Vite] [ { before: true, after: true, overrides: {} } ]
 @stylistic/linebreak-style [JS, TS, React JS, React TS, React TS + Vite] [ 'unix' ]
 @stylistic/lines-between-class-members [JS, TS, React JS, React TS, React TS + Vite] [ 'always', { exceptAfterOverload: true, exceptAfterSingleLine: true } ]
-@stylistic/list-style [JS, TS, React JS, React TS, React TS + Vite] [ { empty: 'ignore', singleLine: { maxItems: Infinity }, multiLine: { minItems: 0 } } ]
+@stylistic/list-style [JS, TS, React JS, React TS, React TS + Vite] [ { empty: 'ignore', singleLine: { maxItems: Infinity }, multiLine: { minItems: 0 }, overrides: { TSTypeLiteral: { singleLine: { maxItems: 2 } } } } ]
 @stylistic/max-statements-per-line [JS, TS, React JS, React TS, React TS + Vite] [ { max: 1 } ]
 @stylistic/member-delimiter-style [JS, TS, React JS, React TS, React TS + Vite] [ { multiline: { delimiter: 'semi', requireLast: true }, singleline: { delimiter: 'semi', requireLast: false }, multilineDetection: 'brackets', overrides: { interface: { multiline: { delimiter: 'semi', requireLast: true } } } } ]
 @stylistic/multiline-ternary [JS, TS, React JS, React TS, React TS + Vite] [ 'always-multiline' ]

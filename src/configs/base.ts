@@ -100,6 +100,11 @@ export function base(options: ConfigOptions) {
         '@stylistic/jsx-quotes': ['error', 'prefer-double'],
         '@stylistic/linebreak-style': ['error', 'unix'],
         '@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: false }],
+        '@stylistic/list-style': ['error', {
+          overrides: {
+            TSTypeLiteral: { singleLine: { maxItems: 2 } },
+          },
+        }],
         'complexity': ['error', { max: 15, variant: 'classic' }],
         'curly': ['error', 'all'],
         'eqeqeq': ['error', 'always'],

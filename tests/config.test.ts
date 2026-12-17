@@ -80,6 +80,17 @@ describe('base policy', () => {
     expect(fixed.output).toMatch(/if \(ready\) \{/);
   });
 
+  it('wraps type literals with more than two members without wrapping object values', async () => {
+    const unchanged = 'export type Point = { x: number; y: number };\nexport const origin = { x: 0, y: 0, z: 0 };\n';
+    const original = unchanged + 'export type Book = { id: string; name: string; cover?: string };\n';
+    const report = await lint(original);
+    expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: '@stylistic/list-style', severity: 2, line: 3 }));
+
+    const fixed = await lint(original, 'ts', {}, true);
+    expect(fixed.output).toBe(unchanged + 'export type Book = {\n  id: string;\n  name: string;\n  cover?: string;\n};\n');
+    expect(fixed.messages).toEqual([]);
+  });
+
   it.each(['==', '!='])('rejects %s null in JS and TS', async (op) => {
     for (const ext of ['js', 'ts']) {
       const param = ext === 'ts' ? 'value: unknown' : 'value';
