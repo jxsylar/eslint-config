@@ -80,7 +80,7 @@ mise run check:release
 
 ## 首次启用 Trusted Publishing
 
-以下步骤只在获准公开和发布后执行。当前仓库仍为私有，`package.json` 仍保留 `private: true`。先将工作流合入 main，公开仓库，移除私有标记并同步仓库协作约定。GitHub 和 npm 的配置须由有相应权限的维护者完成。
+首次推送正式标签前，确认 GitHub 仓库已公开、[发布工作流](../.github/workflows/publish.yml)已合入 main，且 `package.json` 中没有 `private: true`。由有相应权限的维护者完成以下配置。
 
 ### GitHub 发布权限
 

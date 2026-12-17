@@ -22,7 +22,7 @@
 | [scripts/rules.mjs](./scripts/rules.mjs) 的输出路径或内容 | 当前脚本相对工作目录写入 `RULES.md`。检查调用目录、写入目标和生成内容，避免覆盖无关文件或把本机路径、环境信息写入分发文档。 |
 | [tests/config.test.ts](./tests/config.test.ts) 或 [scripts/test-tarball.mjs](./scripts/test-tarball.mjs) 的路径、复制或清理逻辑 | 跟踪 `mkdtempSync` 创建的目录。确认写入与递归删除只作用于本次测试创建的内容，失败时也能清理。调用者提供的 tarball 是复制来源，不能成为清理目标。 |
 | [scripts/test-tarball.mjs](./scripts/test-tarball.mjs) 的安装、命令执行或错误输出 | 核对 `spawnSync` 的命令、参数数组和工作目录，避免将外部路径拼入 shell 命令。`pnpm install --prefer-offline` 仍可能联网。使用本地构建并已核对来源的包，检查安装失败时收集的输出是否含敏感信息。 |
-| [package.json](./package.json) 的 `files`、`private`、打包脚本或分发方式 | 对照实际 tarball 文件列表，检查 `dist`、包元数据及随包文档，排除本地配置、凭据和测试数据。保持 GitHub 仓库私有，暂不发布 npm。若变更涉及仓库可见性，应单独核实平台设置，不能从 `private: true` 推断。 |
+| [package.json](./package.json) 的 `files`、`publishConfig`、打包脚本或分发方式 | 对照实际 tarball 文件列表，检查 `dist`、包元数据及随包文档，排除本地配置、凭据和测试数据。核对[发布权限](./docs/release.md#github-发布权限)、标签来源和归档摘要，确保只有发布作业申请 `id-token: write`。 |
 
 ### 阻塞与证据处理
 

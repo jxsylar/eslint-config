@@ -16,7 +16,7 @@
 
 ## 安装
 
-目标分发渠道为 npm 公共 registry。以下命令适用于正式发布后，发布前的本地验收见源码仓库的 `docs/release.md`。
+从 npm 公共 registry 安装本包、ESLint 和 TypeScript。
 
 ```bash
 pnpm add -D @jxsylar/eslint-config eslint@10 typescript@6.0
