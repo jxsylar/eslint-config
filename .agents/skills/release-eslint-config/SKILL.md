@@ -5,7 +5,7 @@ description: 为 jxsylar/eslint-config 准备、执行、恢复或核验 npm 正
 
 # 发布 @jxsylar/eslint-config
 
-从当前进度继续执行，直到 npm 上的目标版本通过验收，或遇到具体授权、登录或技术阻塞。只检查、准备 PR、暂不合并等限定优先。调用 Skill 本身不授予合并、修改仓库权限或公开发布的权限。
+完整发版从当前进度继续，直到 npm 验收、首发暂存项清理及本地和远端分支收尾完成。只检查、准备 PR、暂不合并等限定优先。调用 Skill 本身不授予合并、修改仓库权限或公开发布的权限。
 
 在仓库根目录工作。先读 [AGENTS.md](../../../AGENTS.md) 和[发布手册](../../../docs/release.md)。以 [package.json](../../../package.json)、[工作流](../../../.github/workflows/publish.yml) 和[来源检查](../../../scripts/check-publish.mjs) 为准。使用项目的 mise 工具链和已配置的 Git 身份。
 
@@ -28,8 +28,8 @@ gh pr list -R jxsylar/eslint-config --base main --state open --json number,title
 | --- | --- |
 | `published` | 该版本已上线。直接执行第 5 步，缺标签或证明时报告差异，禁止补推标签触发重复发布。 |
 | `tagged` | 远端已有标签，核对 `tagCommit`，直接进入第 4 步跟踪或恢复。 |
-| `bootstrap` | 官方源返回包不存在。先做第 2 步，再按第 3 步初始化。若曾发布过或已有其他正式标签，先查明矛盾。 |
-| `placeholder` | 只有占位版本。先做第 2 步，再复用包名，检查暂存项和信任关系。 |
+| `bootstrap` | 包级查询返回 404，可能有延迟。若曾发布过或已有其他正式标签，查明矛盾。否则先做第 2 步，第 3 步核实占位版本和暂存列表后再决定是否初始化。 |
+| `placeholder` | 只有占位版本。先做第 2 步，再复用包名，保留暂存项并核对信任关系。 |
 | `unpublished` | 包已存在，目标版本尚未发布。按第 2 步继续。 |
 
 ## 2. 准备版本和 PR
@@ -45,7 +45,11 @@ gh pr list -R jxsylar/eslint-config --base main --state open --json number,title
 
 核实仓库公开、GitHub 环境 `npm` 限制为标签 `v*`、标签仅管理员可创建且禁止修改和删除。已有设置直接复用。若需变更权限，先核实授权。使用 GitHub 托管 runner 和 OIDC，不配置长期 npm token。
 
-首次初始化或修复信任关系时按[首次启用说明](../../../docs/release.md#首次启用-trusted-publishing)操作。新包的暂存操作会公开 `0.0.0-stage`，先确认已获相应授权。仅拒绝核实过的临时 `0.0.0-bootstrap`，不要批准它。复用有效信任，核对 `jxsylar/eslint-config`、`publish.yml`、环境 `npm` 和直接发布权限。需要登录或 2FA 时由用户交互完成，勿索取凭据。常规 OIDC 发版无需本地 npm 登录。
+常规 OIDC 发版复用有效信任，无需本地 npm 登录。仅在首次初始化或修复信任时按[首次启用说明](../../../docs/release.md#首次启用-trusted-publishing)操作。
+
+1. 首发先说明本地只暂存临时清单，npm 会公开 `0.0.0-stage`，正式包由标签触发 Actions 发布。核对已有授权、账号、占位版本接口和 `npm stage list`。已有占位或暂存项时不要重复创建。
+2. 需要暂存时记录 `0.0.0-bootstrap` 的 ID 和标签 `bootstrap`。**不要批准它，也不要提前撤销**。撤销唯一暂存项可能导致包名消失。保留到第 6 步。
+3. 绑定或核对 `jxsylar/eslint-config`、`publish.yml`、环境 `npm` 和直接发布权限。登录、绑定和撤销可能分别要求 2FA。每次说明验证用途，由用户在浏览器完成。页面失效时取消旧请求，核对状态后只重试未完成的操作。不要输出验证链接或凭据。
 
 推送标签将公开发布。仅准备、演练或未获发布授权时停在推送前。用户已明确要求发布该版本时沿用授权。推送前完成以下核对。
 
@@ -67,12 +71,20 @@ gh run list -R jxsylar/eslint-config --workflow publish.yml --event push --limit
 gh run watch "${run_id:?}" -R jxsylar/eslint-config --exit-status
 ```
 
-核对 `prepare` 和 `publish` 的实际结果，跳过不算发布。失败或中断后先查 npm。即使作业失败，只要版本已上线就转入验收，分别报告作业和验收结果，禁止重发。
+核对 `prepare` 和 `publish` 的实际结果，跳过不算发布。失败或中断后先核对 npm 和发布日志。若版本已存在、发布成功或日志显示 npm 已接收归档并正在处理，进入第 5 步。即使随后作业失败也不要重发。
 
-仅在确认版本未上线、错误可恢复且已有发布授权时，修复原因后对原运行执行一次 `gh run rerun <运行ID> --failed`。归档过期则重跑整个原运行。仍失败时报告原因。源码有误时保留旧标签并走新版本，不在本地运行 `npm publish` 或 `mise run publish`。
+仅在确认发布失败、npm 未接收该版本、错误可恢复且已有发布授权时，修复原因后对原运行执行一次 `gh run rerun <运行ID> --failed`。归档过期则重跑整个原运行。仍失败时报告原因。源码有误时保留旧标签并走新版本，不在本地运行 `npm publish` 或 `mise run publish`。
 
-## 5. 验证与交付
+## 5. 验证正式版本
 
-执行[发布后验收](../../../docs/release.md#发布后验收)。若 registry 有传播延迟，有限重查。只清理本次临时目录。版本存在但缺少来源证明或消费者验证结果时，报告“已发布，尚未完成验收”。
+执行[发布后验收](../../../docs/release.md#发布后验收)。元数据、`latest` 和归档可能先后可用。查询仍显示占位版、版本或归档暂时返回 404 时，按手册限时重查失败的步骤。超时则报告进度并保留标签和暂存项。核对归档摘要、签名、来源提交及独立消费者结果。只清理本次临时目录。版本已存在但验收未通过时，报告“已发布，尚未完成验收”。
 
-返回版本、PR、提交、标签、Actions 和 npm 链接、门禁及验收结果。若暂停，给出确切阻塞和再次调用时应续办的步骤。
+## 6. 完成发布收尾
+
+完整发版验收通过后执行[发布收尾](../../../docs/release.md#发布收尾)。仅查询、复核历史版本、演练或准备 PR 时不执行这些写操作。
+
+1. 首发时核对 `latest` 和本次临时暂存项的 ID、包名、版本及标签，只对匹配项执行 `npm stage reject`。复查暂存列表和正式版本。保留公开占位版本，常规发版跳过此步。
+2. 仅当主检出干净、当前在本次发布分支或 main 且 main 未被其他工作树占用时，切到 main 并用 `git pull --prune --ff-only origin main` 同步。确认 HEAD 与 origin/main 一致且包含发布提交，复核 `git branch --merged main` 后运行 `git delete-merged-branches`。用户指定分支时仅对已合入的目标用 `git branch -d`。条件不符或分支分叉时保留现场并报告，不强制切换或删除。
+3. 按[远端清理步骤](../../../docs/release.md#清理发布-pr-的远端源分支)删除本次已合入 main 的同仓库 PR 源分支。用 PR 的 `headRefOid` 校验合入关系并限定删除时的远端 SHA。已删除则跳过，分支有新提交、受保护或仍有其他打开的 PR 使用时保留。执行 `git fetch --prune origin` 并复核远端引用。
+
+返回版本、PR、提交、标签、Actions 和 npm 链接、门禁及验收结果、本地 main 和清理结果。收尾受阻时继续独立可做的步骤，说明剩余事项。恢复时只补未完成的操作，不重发。
