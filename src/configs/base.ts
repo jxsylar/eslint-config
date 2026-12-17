@@ -12,7 +12,8 @@ const tsFiles = ['**/*.{ts,tsx,mts,cts}'];
 const allCode = [...jsFiles, ...tsFiles];
 const nodeFiles = [
   '**/{scripts,tools,server}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-  '**/*.{server,config}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+  // 标记与扩展名之间可以有多段后缀，例如 app.server.test.js。
+  '**/*.{server,config}.{,*.}{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
 ];
 const unused: Linter.RuleEntry = [
   'error',

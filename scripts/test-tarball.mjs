@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import eslintPackage from 'eslint/package.json' with { type: 'json' };
 import typescriptPackage from 'typescript/package.json' with { type: 'json' };
+import { complexitySample } from '../tests/complexity.ts';
 
 const [tarball, mode, ...extra] = process.argv.slice(2);
 assert(tarball && !extra.length && [undefined, '--minimum', '--npm'].includes(mode), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--minimum | --npm]');
@@ -94,11 +95,6 @@ export default defineConfig(configs, { files: ['src/**/*.ts'], extends: [shared(
   exec(['tsc', '--noEmit']);
 }
 
-function branched(complexity) {
-  const branches = Array.from({ length: complexity - 1 }, (_, i) => `  if (n === ${i}) {\n    return ${i};\n  }\n`);
-  return `export function select(n) {\n${branches.join('')}  return -1;\n}\n`;
-}
-
 function lint(...files) {
   const results = JSON.parse(exec(['eslint', ...files, '--format', 'json'], 1));
   for (const result of results) {
@@ -114,8 +110,8 @@ function lint(...files) {
 function verifyLint() {
   useExample('react');
   write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'ES2022', jsx: 'preserve' }, include: ['src', 'tests'] }));
-  write('pass.js', branched(15));
-  write('fail.js', branched(16) + "export const fn = new Function('return 1');\n");
+  write('pass.js', complexitySample(15));
+  write('fail.js', complexitySample(16) + "export const fn = new Function('return 1');\n");
   write('src/typed.ts', 'export function identity(x: any) {\n  return x;\n}\nvoid Promise.resolve(1);\n');
   write('src/Rows.jsx', 'export function Rows({ items }) {\n  return items.map((item) => <span>{item}</span>);\n}\n');
   const messages = lint('pass.js', 'fail.js', 'src/typed.ts', 'src/Rows.jsx');
@@ -154,8 +150,8 @@ function verifyOverrides() {
   useExample('overrides');
   write('src/check.ts', typedSample);
   write('tests/check.ts', typedSample);
-  write('src/demo.js', branched(20) + 'console.log(1);\n');
-  write('src/complex.js', branched(21));
+  write('src/demo.js', complexitySample(20) + 'console.log(1);\n');
+  write('src/complex.js', complexitySample(21));
   const rows = 'export function Rows({ items }) {\n  return items.map((item, i) => <span key={i}>{item}</span>);\n}\n';
   write('src/Rows.jsx', rows);
   write('src/Other.jsx', rows);

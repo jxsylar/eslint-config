@@ -3,6 +3,7 @@ import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig } from '../src/index.js';
+import { complexitySample } from './complexity.js';
 import type { ConfigOptions } from '../src/index.js';
 
 let root = '';
@@ -233,17 +234,8 @@ describe('React options', () => {
 });
 
 describe('classic cyclomatic complexity', () => {
-  function branches(complexity: number) {
-    const conditions = Array.from({ length: complexity - 1 }, (_, index) => [
-      '  if (value === ' + String(index) + ') {',
-      '    return true;',
-      '  }',
-    ].join('\n'));
-    return ['function matches() {', '  const value = Date.now();', ...conditions, '  return false;', '}', 'matches();', ''].join('\n');
-  }
-
   it.each([14, 15, 16, 30, 31])('enforces the error threshold at CC %i', async (value) => {
-    const report = await lint(branches(value), 'js');
+    const report = await lint(complexitySample(value), 'js');
     if (value <= 15) {
       expect(report.errorCount).toBe(0);
       return;
@@ -257,7 +249,7 @@ describe('classic cyclomatic complexity', () => {
     const options = { react: ext === 'jsx' || ext === 'tsx' };
     const config = await linter(options).calculateConfigForFile('src/example.' + ext);
     expect(config?.rules?.complexity).toEqual([2, { max: 15, variant: 'classic' }]);
-    const report = await lint(branches(16), ext, options);
+    const report = await lint(complexitySample(16), ext, options);
     expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: 'complexity', severity: 2 }));
   });
 

@@ -330,7 +330,7 @@ export default defineConfig(
 - 默认启用类型感知检查的 TS 文件（包括工具配置文件）必须由对应的 `tsconfig.json` 覆盖。确需排除的工具脚本可参考[组合第三方预设](#组合第三方预设)。建议启用 TypeScript `strict`，并独立运行类型检查。
 - 检查 `Promise.resolve()` 等调用时，TypeScript 需要能解析 `Promise` 构造器。若出现 `TS2585`，请确认 `target` 或 `lib` 包含 ES2015 或更高版本的 Promise 声明。
 - 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
-- `mixed` 环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
+- `mixed` 环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。标记后可以有多段后缀，例如 `app.server.test.js` 和 `app.config.dev.mjs`。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
 - 默认忽略 dist、build、coverage、.next 和 .nuxt 等目录。
 - 格式规则支持 ESLint 自动修复。长表达式换行、部分代码风格及类型错误需要手动调整。
 

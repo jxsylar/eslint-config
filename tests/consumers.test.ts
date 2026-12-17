@@ -20,6 +20,9 @@ describe('mixed environments', () => {
     'scripts/src/job.js',
     'src/Rows.server.jsx',
     'src/worker.server.mjs',
+    'src/app.server.test.js',
+    'src/app.config.dev.mjs',
+    'packages/web/src/app.server.test.dev.jsx',
   ])('exposes only Node globals in %s', async (filePath) => {
     const [result] = await eslint.lintText('console.log(process.cwd());\ndocument.title.trim();\n', { filePath });
     expect(result?.messages).toEqual([
@@ -27,12 +30,21 @@ describe('mixed environments', () => {
     ]);
   });
 
-  it.each(['src/Rows.server.tsx', 'src/ui.config.tsx', 'src/tools/job.ts', 'server/src/entry.mts'])(
+  it.each(['src/Rows.server.tsx', 'src/ui.config.tsx', 'src/tools/job.ts', 'server/src/entry.mts', 'src/app.config.dev.tsx', 'src/app.server.test.mts'])(
     'keeps browser globals out of %s',
     async (file) => {
       const globals = (await eslint.calculateConfigForFile(file))?.languageOptions.globals;
       expect(globals).toHaveProperty('process');
       expect(globals).not.toHaveProperty('document');
+    },
+  );
+
+  it.each(['src/app.serverless.test.js', 'src/app.configure.dev.js', 'src/app.server.test/View.jsx'])(
+    'does not treat partial markers or directory names as Node files in %s',
+    async (file) => {
+      const globals = (await eslint.calculateConfigForFile(file))?.languageOptions.globals;
+      expect(globals).toHaveProperty('document');
+      expect(globals).not.toHaveProperty('process');
     },
   );
 
