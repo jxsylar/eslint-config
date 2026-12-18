@@ -6,22 +6,22 @@
 
 1. 查看消费项目的协作说明、`package.json` 和锁文件，沿用现有包管理器和脚本。确认本包安装在哪个工作区。需要长期指引时，参见 [Agent 接入](./README.md#agent-接入)。
 2. 找到现有 ESLint 配置，确认目标路径、文件类型和需要保留的覆盖项。选一个不应受影响的文件作对照。
-3. 检查[环境要求](./README.md#环境要求)和[安装命令](./README.md#安装)。仅提供 ESM 入口。支持 TypeScript 5.9.3 和 6.0.x，遇到 TypeScript 7 的 peer 冲突时说明原因，不要强制安装或擅自降级。
+3. 检查[环境要求](./README.md#环境要求)和[安装命令](./README.md#安装)。仅提供 ESM 入口。保留项目已有的 TypeScript 编译器，包括 TS 7.0。本包内部使用 TS 6 做类型感知检查，接入时无需添加编译器别名、额外安装 TS 6 或跳过 peer 检查。
 
 ## 选择配置
 
-- [使用](./README.md#使用) — 纯 JS 或 TS 使用 `defineConfig()`。已有配置时保留插件和项目规则。
+- [使用](./README.md#使用) — 从 `eslint/config` 导入 `defineConfig`，从本包导入 `configs`，默认使用 `defineConfig(configs.moderate)`。已有配置时保留插件和项目规则。
 - [TypeScript 项目配置](./README.md#typescript-项目配置) — 确认 TS、TSX 文件由所属 `tsconfig.json` 收录。新项目可用最小示例。已有项目保留原有编译设置。
-- [React](./README.md#react) — 仅在 React 项目启用 `react: true`，使用 Vite 时可改为 `react: { vite: true }`。TSX 还需核对 React 类型和 JSX 运行时。
-- [配置接口](./README.md#配置接口) — 核对 `react`、`environment`、`rootDir`、`ignores` 的类型和默认值。
-- [消费者最佳实践](./README.md#消费者最佳实践) — 保留项目已有配置。将项目规则追加在共享配置之后，勿向本包的 `defineConfig` 传入 `rules` 或 `overrides`。
+- [React](./README.md#react) — 仅在 React 项目追加 `configs.react`，使用 Vite 时再追加 `configs.vite`。TSX 还需核对 React 类型和 JSX 运行时。
+- [配置接口](./README.md#配置接口) — 核对七个原生预设及旧配置的迁移方法。
+- [消费者最佳实践](./README.md#消费者最佳实践) — 保留项目已有配置。将项目规则追加在共享配置之后，用 `globalIgnores()` 完全忽略路径。
 
 ## 按任务查示例
 
 - [追加规则与局部覆盖](./README.md#追加规则与局部覆盖) — 用 `files` 限定覆盖范围。先在 [规则清单](./RULES.md) 核对目标语言的规则 ID 和级别。
-- [Monorepo 分包配置](./README.md#monorepo-分包配置) — 用 `basePath` 区分子项目。用 `rootDir` 指定 TS 项目解析根目录。
+- [Monorepo 分包配置](./README.md#monorepo-分包配置) — 从仓库根目录运行 ESLint，用 `basePath` 区分子项目，无需为各子项目设置 `tsconfigRootDir`。
 - [注册项目插件](./README.md#注册项目插件) — 添加自定义规则前，检查插件命名空间是否已经注册。
-- [组合第三方预设](./README.md#组合第三方预设) — 为未纳入 TS 项目的脚本局部关闭类型感知检查。
+- [限定类型感知检查范围](./README.md#限定类型感知检查范围) — 使用 `configs.base`，按 `files` 和 `ignores` 局部扩展 `configs.typeChecked`。React 项目同时拆分 `reactBase` 和 `reactTypeChecked`，避免先启用完整预设。
 - [注意事项](./README.md#注意事项) — 排查全局变量、忽略路径和类型服务错误。
 - [常见问题](./README.md#常见问题) — 查看安装版本，排查 peer 冲突、模块导入失败和规则覆盖问题。
 

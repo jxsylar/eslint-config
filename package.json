@@ -1,6 +1,6 @@
 {
   "name": "@jxsylar/eslint-config",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React. See llms.txt for consumer configuration.",
   "license": "MIT",
   "author": "jxsylar",
@@ -32,8 +32,6 @@
   "files": [
     "dist/index.js",
     "dist/index.d.ts",
-    "dist/types.js",
-    "dist/types.d.ts",
     "dist/configs/base.js",
     "dist/configs/base.d.ts",
     "dist/configs/react.js",
@@ -59,9 +57,13 @@
     "rules:check": "node scripts/rules.mjs --check"
   },
   "peerDependencies": {
-    "eslint": "^10.0.0",
-    "typescript": "^5.9.3 || ~6.0.0"
+    "eslint": "^10.0.0"
   },
+  "bundleDependencies": [
+    "typescript",
+    "typescript-eslint",
+    "@eslint-react/eslint-plugin"
+  ],
   "dependencies": {
     "@eslint-react/eslint-plugin": "~5.30.9",
     "@eslint/js": "~10.0.1",
@@ -69,6 +71,7 @@
     "eslint-plugin-react-hooks": "~7.1.1",
     "eslint-plugin-react-refresh": "~0.5.8",
     "globals": "~17.15.0",
+    "typescript": "~6.0.3",
     "typescript-eslint": "~8.76.0"
   },
   "devDependencies": {
@@ -77,7 +80,6 @@
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "react": "^19.3.1",
-    "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }
 }

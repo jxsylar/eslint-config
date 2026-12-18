@@ -4,14 +4,14 @@
 
 ## 从消费者的行为判断影响
 
-先确定变更影响的文件路径、扩展名和 `defineConfig()` 选项。对比变更前后的最终配置与实际诊断，说明哪类消费者会新增报错、漏报、重复报告或无法加载配置。
+先确定变更影响的文件路径、扩展名和预设组合。对比变更前后的最终配置与实际诊断，说明哪类消费者会新增报错、漏报、重复报告或无法加载配置。
 
 | 变更入口 | 重点核对 |
 | --- | --- |
-| [src/index.ts](../src/index.ts)、[src/types.ts](../src/types.ts) | `ConfigOptions`、`ReactOptions` 的类型与运行时默认值一致。无参调用保留基础配置，消费者仍可在返回的 Flat Config 后追加覆盖项。 |
-| [src/configs/base.ts](../src/configs/base.ts) 的文件匹配与环境 | 对受影响的 JS、JSX、MJS、CJS、TS、TSX、MTS、CTS 检查最终匹配。默认 `mixed` 下分别核对浏览器源码、服务端目录、脚本和配置文件。检查 CJS/CTS 的 CommonJS 语义，以及自定义 `ignores` 是否保留默认忽略项。 |
-| [src/configs/base.ts](../src/configs/base.ts) 的规则与预设 | 检查合并顺序、级别和选项。TS 使用类型服务，避免核心规则与 TS 扩展重复报告。重点检查显式 `any`、类型断言、非空断言、联合类型穷举和 Promise 拒绝处理。仅看启用数量无法发现 `ignoreVoid` 或 `no-cond-assign` 参数回退。 |
-| [src/configs/react.ts](../src/configs/react.ts) | 比较关闭 React、`react: true` 和 `react: { vite: true }`。JSX 与 TSX 都应继承基础规则。核对重叠的 Hooks 诊断是否只保留一份，Fast Refresh 仅在启用 Vite 时生效。 |
+| [src/index.ts](../src/index.ts) | 默认导出与 `configs.moderate` 等价。七个预设都能通过 ESLint 原生 `defineConfig` 和 `extends` 组合。声明只依赖 ESLint 公共类型，组合时不重复注册插件。 |
+| [src/configs/base.ts](../src/configs/base.ts) 的文件匹配与环境 | 对受影响的 JS、JSX、MJS、CJS、TS、TSX、MTS、CTS 检查最终匹配。默认混合环境下分别核对浏览器源码、服务端目录、脚本和配置文件。检查 CJS/CTS 的 CommonJS 语义，以及 `globalIgnores` 是否保留默认忽略项。 |
+| [src/configs/base.ts](../src/configs/base.ts) 的规则与预设 | 检查合并顺序、级别和选项。`base` 不加载类型服务，`typeChecked` 只在指定的 TS 文件范围启用，避免核心规则与 TS 扩展重复报告。重点检查显式 `any`、类型断言、非空断言、联合类型穷举和 Promise 拒绝处理。仅看启用数量无法发现 `ignoreVoid` 或 `no-cond-assign` 参数回退。 |
+| [src/configs/react.ts](../src/configs/react.ts) | 比较 `moderate`、追加 `react`、再追加 `vite` 的结果。用 `reactBase` 和 `reactTypeChecked` 验证局部启用。JSX 与 TSX 都应继承基础规则。核对重叠的 Hooks 诊断是否只保留一份，Fast Refresh 仅在启用 Vite 时生效。 |
 | [package.json](../package.json)、[tsconfig.build.json](../tsconfig.build.json)、[pnpm-lock.yaml](../pnpm-lock.yaml) | 核对 ESM 入口、声明文件和实际打包内容。依赖或预设升级时检查 Node、ESLint 和 TypeScript 的支持范围，以及消费者是否会依赖仅在开发仓安装的包。 |
 
 ## 按变更选择验证证据

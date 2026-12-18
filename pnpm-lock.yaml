@@ -203,6 +203,9 @@ importers:
       globals:
         specifier: ~17.15.0
         version: 17.15.0
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
       typescript-eslint:
         specifier: ~8.76.0
         version: 8.76.0(eslint@10.17.0)(typescript@6.0.3)
@@ -222,9 +225,6 @@ importers:
       react:
         specifier: ^19.3.1
         version: 19.3.1
-      typescript:
-        specifier: ~6.0.3
-        version: 6.0.3
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.5))

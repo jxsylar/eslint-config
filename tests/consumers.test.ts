@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
-import { defineConfig as shared } from '../src/index.ts';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import moderate, { configs } from '../src/index.ts';
 
 function consumer(configs: Linter.Config[], fix = false) {
   return new ESLint({ overrideConfigFile: true, overrideConfig: configs, fix });
 }
 
 describe('mixed environments', () => {
-  const eslint = consumer(shared());
+  const eslint = consumer(configs.moderate);
   it.each([
     'src/scripts/task.js',
     'src/tools/build.mjs',
@@ -58,6 +61,74 @@ describe('mixed environments', () => {
 });
 
 describe('consumer overrides', () => {
+  it('lets the parser resolve a relative allowDefaultProject pattern after changing directories', { timeout: 15_000 }, () => {
+    const root = mkdtempSync(join(process.cwd(), '.tmp-test-'));
+    try {
+      // Worker 线程不能切换工作目录，子进程退出后由测试进程清理临时目录。
+      const script = join(import.meta.dirname, 'consumer-cwd.ts');
+      const output = execFileSync(process.execPath, [script, root], { encoding: 'utf8', timeout: 15_000 });
+      const messages: unknown = JSON.parse(output);
+      expect(messages).toEqual([expect.objectContaining({ ruleId: '@typescript-eslint/no-floating-promises' })]);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
+
+  describe('scoped type-aware layers', () => {
+    const eslint = consumer(defineConfig(configs.base, configs.reactBase, {
+      files: ['src/**'],
+      ignores: ['**/*.spec.tsx'],
+      extends: [configs.typeChecked, configs.reactTypeChecked],
+    }));
+    it.each(['tools/job.tsx', 'src/app.spec.tsx'])('keeps syntax and Hooks checks in %s', async (filePath) => {
+      const [tool] = await eslint.lintText('export const kind = (x: any) => typeof x;\nvoid Promise.resolve();\n', { filePath });
+      expect(tool?.messages.map((m) => m.ruleId)).toEqual(['@typescript-eslint/no-explicit-any']);
+      const config = await eslint.calculateConfigForFile(filePath);
+      expect(config?.languageOptions.parserOptions).not.toHaveProperty('projectService');
+      expect(config?.rules?.['@eslint-react/no-leaked-conditional-rendering']).toBeUndefined();
+      expect(config?.rules?.['react-hooks/rules-of-hooks']?.[0]).toBe(2);
+    });
+
+    it('enables both type-aware layers for TSX and neither for JSX', async () => {
+      const app = await eslint.calculateConfigForFile('src/App.tsx');
+      expect(app?.languageOptions.parserOptions).toHaveProperty('projectService', true);
+      expect(app?.languageOptions.parserOptions).not.toHaveProperty('tsconfigRootDir');
+      expect(app?.rules?.['@typescript-eslint/no-floating-promises']?.[0]).toBe(2);
+      expect(app?.rules?.['@eslint-react/no-leaked-conditional-rendering']?.[0]).toBe(2);
+      const js = await eslint.calculateConfigForFile('src/App.jsx');
+      expect(js?.languageOptions.parserOptions).not.toHaveProperty('projectService');
+      expect(js?.rules?.['@eslint-react/no-leaked-conditional-rendering']).toBeUndefined();
+    });
+
+    it('preserves CommonJS and earlier core rule overrides when adding typed checks', async () => {
+      const scoped = consumer(defineConfig(
+        configs.base,
+        { rules: { 'no-var': 'off' } },
+        { files: ['src/**'], extends: [configs.typeChecked] },
+      ));
+      const app = await scoped.calculateConfigForFile('src/app.cts');
+      expect(app?.rules?.['no-var']?.[0]).toBe(0);
+      expect(app?.languageOptions.sourceType).toBe('commonjs');
+      expect(app?.rules?.['@typescript-eslint/no-floating-promises']?.[0]).toBe(2);
+    });
+  });
+
+  it.each(['js', 'jsx', 'ts', 'tsx', 'mts', 'cts', 'mjs', 'cjs'])('composes equivalent presets for .%s', async (ext) => {
+    const file = 'src/app.' + ext;
+    const combined = consumer(defineConfig(configs.moderate, configs.react));
+    const layers = consumer(defineConfig(configs.base, configs.typeChecked, configs.reactBase, configs.reactTypeChecked));
+    const defaults = consumer(defineConfig(moderate, configs.react));
+    const policy = await combined.calculateConfigForFile(file);
+    const sourceType = ext === 'cts' || ext === 'cjs' ? 'commonjs' : 'module';
+    expect(policy?.languageOptions.sourceType).toBe(sourceType);
+    for (const eslint of [layers, defaults]) {
+      const config = await eslint.calculateConfigForFile(file);
+      expect(config?.languageOptions.sourceType).toBe(sourceType);
+      expect(config?.rules).toEqual(policy?.rules);
+      expect(config?.languageOptions.parserOptions).toEqual(policy?.languageOptions.parserOptions);
+    }
+  });
+
   it('applies stricter and looser core rules without changing other consumers', async () => {
     const code = `export const missing = (x) => x == null;
 let ready;
@@ -69,7 +140,7 @@ for (const k in { a: 1 }) {
 }
 export const pending = new Promise(() => 42);
 `;
-    const custom = consumer(defineConfig(shared(), {
+    const custom = consumer(defineConfig(configs.moderate, {
       rules: {
         'eqeqeq': ['error', 'always', { null: 'ignore' }],
         'no-cond-assign': ['error', 'except-parens'],
@@ -80,7 +151,7 @@ export const pending = new Promise(() => 42);
     const filePath = 'src/check.js';
     const [result] = await custom.lintText(code, { filePath });
     expect(result?.messages).toEqual([expect.objectContaining({ ruleId: 'guard-for-in', severity: 2 })]);
-    const [original] = await consumer(shared()).lintText(code, { filePath });
+    const [original] = await consumer(configs.moderate).lintText(code, { filePath });
     expect(original?.messages.map((m) => [m.ruleId, m.severity])).toEqual([
       ['eqeqeq', 2],
       ['no-cond-assign', 2],
@@ -91,7 +162,8 @@ export const pending = new Promise(() => 42);
 
   it('overrides React Hooks severity', async () => {
     const eslint = consumer(defineConfig(
-      shared({ react: true }),
+      configs.moderate,
+      configs.react,
       { files: ['**/*.jsx'], rules: { 'react-hooks/exhaustive-deps': 'error' } },
     ));
     const [jsx] = await eslint.lintText(`import { useEffect } from 'react';
@@ -107,7 +179,7 @@ export function View({ title }) {
 
   it('keeps options when changing severity and scopes later overrides to matching files', async () => {
     const eslint = consumer(defineConfig(
-      shared(),
+      configs.moderate,
       { rules: { complexity: ['error', { max: 20, variant: 'classic' }] } },
       { files: ['src/**'], rules: { complexity: 'warn' } },
       { files: ['src/legacy.js'], rules: { complexity: 'off' } },
@@ -124,7 +196,7 @@ export function View({ title }) {
 
   it('uses the consumer quote and semicolon options during autofix', async () => {
     const eslint = consumer([
-      ...shared(),
+      ...configs.moderate,
       { rules: { '@stylistic/quotes': ['error', 'double'], '@stylistic/semi': ['error', 'never'] } },
     ], true);
     const [result] = await eslint.lintText("export const name = 'demo';\n", { filePath: 'src/name.js' });
@@ -132,9 +204,9 @@ export function View({ title }) {
     expect(result?.messages).toEqual([]);
   });
 
-  it('isolates nested rule options across languages and independent calls', async () => {
-    const first = shared();
-    const second = shared();
+  it('isolates nested rule options across languages and preset reads', async () => {
+    const first = configs.moderate;
+    const second = configs.moderate;
     const unused = first.find((entry) => Array.isArray(entry.rules?.['no-unused-vars']))?.rules?.['no-unused-vars'];
     if (!Array.isArray(unused)) {
       throw new Error('Missing no-unused-vars options');
@@ -149,15 +221,15 @@ export function View({ title }) {
     expect(local?.messages).toEqual([]);
     const ts = await consumer(first).calculateConfigForFile('src/a.ts');
     expect(ts?.rules?.['@typescript-eslint/no-unused-vars']).toMatchObject([2, { args: 'after-used' }]);
-    for (const configs of [second, shared()]) {
-      const [other] = await consumer(configs).lintText(code, { filePath: 'src/a.js' });
+    for (const preset of [second, configs.moderate]) {
+      const [other] = await consumer(preset).lintText(code, { filePath: 'src/a.js' });
       expect(other?.messages).toEqual([expect.objectContaining({ ruleId: 'no-unused-vars' })]);
     }
   });
 
   it('isolates preset rules and file patterns without duplicating plugins', async () => {
-    const a = shared({ react: true });
-    const b = shared({ react: true });
+    const a = defineConfig(configs.moderate, configs.react);
+    const b = defineConfig(configs.moderate, configs.react);
     const rules = a.find((c) => c.rules?.['react-hooks/rules-of-hooks'])?.rules;
     const files = a.find((c) => c.rules?.complexity)?.files;
     if (!rules || !files) {
@@ -168,7 +240,7 @@ export function View({ title }) {
     const config = await consumer(b).calculateConfigForFile('src/App.jsx');
     expect(config?.rules?.['react-hooks/rules-of-hooks']).toEqual([2]);
     expect(config?.rules?.complexity).toEqual([2, { max: 15, variant: 'classic' }]);
-    const combined = consumer(defineConfig(b, shared({ react: true })));
+    const combined = consumer(defineConfig(b, configs.moderate, configs.react));
     expect((await combined.calculateConfigForFile('src/shared.tsx'))?.rules?.['react-hooks/rules-of-hooks']).toEqual([2]);
   });
 });

@@ -2,7 +2,7 @@
 
 调整消费项目的规则前，请先读 [配置导航](./llms.txt) 和 [追加规则与局部覆盖](./README.md#追加规则与局部覆盖)。
 
-本清单由五种配置自动生成。使用自定义覆盖项时，请用 `eslint --print-config <文件路径>` 查看目标文件的最终配置。
+本清单以 `configs.moderate` 为基础，React 列追加 `configs.react`，Vite 列再追加 `configs.vite`。使用自定义覆盖项时，请用 `eslint --print-config <文件路径>` 查看目标文件的最终配置。
 
 各场景启用规则数量：144 / 169 / 216 / 242 / 243（按表格列顺序）。
 

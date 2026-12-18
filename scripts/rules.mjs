@@ -1,18 +1,19 @@
 import { ESLint } from 'eslint';
 import { readFile, writeFile } from 'node:fs/promises';
 import { inspect } from 'node:util';
-import { defineConfig } from '../src/index.ts';
+import { defineConfig } from 'eslint/config';
+import { configs } from '../src/index.ts';
 
 const scenarios = [
-  { label: 'JS', name: 'JavaScript', file: 'src/example.js', options: {} },
-  { label: 'TS', name: 'TypeScript', file: 'src/example.ts', options: {} },
-  { label: 'React JS', name: 'React + JavaScript', file: 'src/example.jsx', options: { react: true } },
-  { label: 'React TS', name: 'React + TypeScript', file: 'src/example.tsx', options: { react: true } },
-  { label: 'React TS + Vite', name: 'React + TypeScript + Vite', file: 'src/example.tsx', options: { react: { vite: true } } },
+  { label: 'JS', name: 'JavaScript', file: 'src/example.js', presets: configs.moderate },
+  { label: 'TS', name: 'TypeScript', file: 'src/example.ts', presets: configs.moderate },
+  { label: 'React JS', name: 'React + JavaScript', file: 'src/example.jsx', presets: defineConfig(configs.moderate, configs.react) },
+  { label: 'React TS', name: 'React + TypeScript', file: 'src/example.tsx', presets: defineConfig(configs.moderate, configs.react) },
+  { label: 'React TS + Vite', name: 'React + TypeScript + Vite', file: 'src/example.tsx', presets: defineConfig(configs.moderate, configs.react, configs.vite) },
 ];
 
-const views = await Promise.all(scenarios.map(async ({ options, file }) => {
-  const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: defineConfig(options) });
+const views = await Promise.all(scenarios.map(async ({ presets, file }) => {
+  const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: presets });
   const config = await eslint.calculateConfigForFile(file);
   return config.rules;
 }));
@@ -29,7 +30,7 @@ const heading = [
   '',
   '调整消费项目的规则前，请先读 [配置导航](./llms.txt) 和 [追加规则与局部覆盖](./README.md#追加规则与局部覆盖)。',
   '',
-  '本清单由五种配置自动生成。使用自定义覆盖项时，请用 `eslint --print-config <文件路径>` 查看目标文件的最终配置。',
+  '本清单以 `configs.moderate` 为基础，React 列追加 `configs.react`，Vite 列再追加 `configs.vite`。使用自定义覆盖项时，请用 `eslint --print-config <文件路径>` 查看目标文件的最终配置。',
   '',
   '各场景启用规则数量：' + counts.join(' / ') + '（按表格列顺序）。',
   '',

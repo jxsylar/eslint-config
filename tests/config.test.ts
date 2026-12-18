@@ -2,9 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig } from '../src/index.ts';
+import { configs } from '../src/index.ts';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import globals from 'globals';
 import { complexitySample } from './complexity.js';
-import type { ConfigOptions } from '../src/index.ts';
+import type { Linter } from 'eslint';
 
 let root = '';
 let count = 0;
@@ -23,20 +25,23 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function linter(options: ConfigOptions = {}, fix = false) {
+function linter(extra: Linter.Config[] = [], fix = false) {
   return new ESLint({
     cwd: root,
     overrideConfigFile: true,
-    overrideConfig: defineConfig({ rootDir: root, ...options }),
+    overrideConfig: defineConfig(configs.moderate, extra, {
+      files: ['**/*.{ts,tsx,mts,cts}'],
+      languageOptions: { parserOptions: { tsconfigRootDir: root } },
+    }),
     fix,
   });
 }
 
-async function lint(code: string, ext = 'ts', options: ConfigOptions = {}, fix = false) {
+async function lint(code: string, ext = 'ts', extra: Linter.Config[] = [], fix = false) {
   count += 1;
   const path = join(root, 'src', 'file-' + String(count) + '.' + ext);
   writeFileSync(path, code);
-  const results = await linter(options, fix).lintFiles([path]);
+  const results = await linter(extra, fix).lintFiles([path]);
   const result = results[0];
   if (!result) {
     throw new Error('Missing lint result');
@@ -49,7 +54,7 @@ async function lint(code: string, ext = 'ts', options: ConfigOptions = {}, fix =
 
 describe('base policy', () => {
   it('loads a flat config for the caller by default', async () => {
-    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: defineConfig() });
+    const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: configs.moderate });
     const config = await eslint.calculateConfigForFile('src/index.ts');
     expect(config?.rules?.['curly']).toEqual([2, 'all']);
     expect(config?.rules?.['react-hooks/rules-of-hooks']).toBeUndefined();
@@ -57,14 +62,22 @@ describe('base policy', () => {
 
   it('handles browser, Node and CommonJS globals', async () => {
     expect((await lint('export const title = document.title;\n', 'js')).errorCount).toBe(0);
-    expect((await lint('export const title = document.title;\n', 'js', { environment: 'browser' })).errorCount).toBe(0);
-    expect((await lint('export const path = process.cwd();\n', 'js', { environment: 'node' })).errorCount).toBe(0);
+    expect((await lint('export const title = document.title;\n', 'js', [{ languageOptions: { globals: globals.browser } }])).errorCount).toBe(0);
+    expect((await lint('export const path = process.cwd();\n', 'js', [{ languageOptions: { globals: globals.node } }])).errorCount).toBe(0);
     expect((await lint('module.exports = process.cwd();\n', 'cjs')).errorCount).toBe(0);
+  });
+
+  it('keeps CommonJS diagnostics alongside typed rules in CTS files', async () => {
+    const report = await lint("/* exported foo */\nconst foo = 42;\nthis.eval('1');\nvoid Promise.resolve();\n", 'cts');
+    const rules = report.messages.map((message) => message.ruleId);
+    expect(rules).not.toContain('@typescript-eslint/no-unused-vars');
+    expect(rules).toContain('no-eval');
+    expect(rules).toContain('@typescript-eslint/no-floating-promises');
   });
 
   it('ignores generated and consumer-selected paths', async () => {
     expect(await linter().isPathIgnored('dist/a.js')).toBe(true);
-    expect(await linter({ ignores: ['generated/**'] }).isPathIgnored('generated/a.ts')).toBe(true);
+    expect(await linter([globalIgnores(['generated/**'])]).isPathIgnored('generated/a.ts')).toBe(true);
   });
 
   it('reports formats and auto-fixes ordinary style and braces', { timeout: 15_000 }, async () => {
@@ -74,7 +87,7 @@ describe('base policy', () => {
     expect(rules).toContain('curly');
     expect(rules).toContain('@stylistic/quotes');
     expect(rules).toContain('@stylistic/semi');
-    const fixed = await lint(original, 'ts', {}, true);
+    const fixed = await lint(original, 'ts', [], true);
     expect(fixed.errorCount, JSON.stringify(fixed.messages) + (fixed.output ?? '')).toBe(0);
     expect(fixed.output).toContain("console.log('ok');");
     expect(fixed.output).toMatch(/if \(ready\) \{/);
@@ -86,7 +99,7 @@ describe('base policy', () => {
     const report = await lint(original);
     expect(report.messages).toContainEqual(expect.objectContaining({ ruleId: '@stylistic/list-style', severity: 2, line: 3 }));
 
-    const fixed = await lint(original, 'ts', {}, true);
+    const fixed = await lint(original, 'ts', [], true);
     expect(fixed.output).toBe(unchanged + 'export type Book = {\n  id: string;\n  name: string;\n  cover?: string;\n};\n');
     expect(fixed.messages).toEqual([]);
   });
@@ -129,7 +142,7 @@ describe('base policy', () => {
     }
     const ruleId = '@typescript-eslint/consistent-type-assertions';
     const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [
-      ...defineConfig({ rootDir: root }),
+      ...configs.moderate,
       { files: ['src/legacy.ts'], rules: { [ruleId]: ['error', { assertionStyle: 'as' }] } },
     ] });
     const [legacy] = await eslint.lintFiles(['src/legacy.ts']);
@@ -203,15 +216,15 @@ void Promise.resolve(2).catch((error: unknown) => {
   });
 });
 
-describe('React options', () => {
-  it('disables React-specific checks explicitly and by default', async () => {
-    const config = await linter({ react: false }).calculateConfigForFile('src/App.tsx');
+describe('React presets', () => {
+  it('omits React-specific checks by default', async () => {
+    const config = await linter().calculateConfigForFile('src/App.tsx');
     expect(config?.rules?.['react-hooks/rules-of-hooks']).toBeUndefined();
   });
 
   it('applies React rules and preserves base rules', async () => {
     for (const ext of ['jsx', 'tsx']) {
-      const config = await linter({ react: true }).calculateConfigForFile('src/App.' + ext);
+      const config = await linter(configs.react).calculateConfigForFile('src/App.' + ext);
       expect(config?.rules?.['react-hooks/rules-of-hooks']?.[0]).toBe(2);
       expect(config?.rules?.['@eslint-react/rules-of-hooks']?.[0]).toBe(0);
       expect(config?.rules?.['@eslint-react/no-missing-key']?.[0]).toBe(2);
@@ -221,22 +234,22 @@ describe('React options', () => {
   });
 
   it('catches conditional Hooks and missing keys', async () => {
-    const report = await lint("import { useState } from 'react';\nexport function App({ show }: { show: boolean }) {\n  if (show) {\n    useState(0);\n  }\n  return [1, 2].map((n) => <span>{n}</span>);\n}\n", 'tsx', { react: true });
+    const report = await lint("import { useState } from 'react';\nexport function App({ show }: { show: boolean }) {\n  if (show) {\n    useState(0);\n  }\n  return [1, 2].map((n) => <span>{n}</span>);\n}\n", 'tsx', configs.react);
     const rules = report.messages.map((m) => m.ruleId);
     expect(rules).toContain('react-hooks/rules-of-hooks');
     expect(rules).toContain('@eslint-react/no-missing-key');
   });
 
   it('enables Vite Fast Refresh only on request', async () => {
-    const config = await linter({ react: { vite: true } }).calculateConfigForFile('src/App.tsx');
+    const config = await linter(defineConfig(configs.react, configs.vite)).calculateConfigForFile('src/App.tsx');
     expect(config?.rules?.['react-refresh/only-export-components']?.[0]).toBe(2);
-    const noVite = await linter({ react: { vite: false } }).calculateConfigForFile('src/App.tsx');
+    const noVite = await linter(configs.react).calculateConfigForFile('src/App.tsx');
     expect(noVite?.rules?.['react-refresh/only-export-components']).toBeUndefined();
   });
 
   it('allows consumers to extend Flat Config', async () => {
     const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [
-      ...defineConfig({ rootDir: root }),
+      ...configs.moderate,
       { files: ['**/*.js'], rules: { 'no-console': 'error' } },
     ] });
     const result = await eslint.lintText("console.log('hello');\n", { filePath: 'src/example.js' });
@@ -257,7 +270,7 @@ describe('classic cyclomatic complexity', () => {
   });
 
   it.each(['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts'])('applies to .%s, including React extensions', async (ext) => {
-    const options = { react: ext === 'jsx' || ext === 'tsx' };
+    const options = ext === 'jsx' || ext === 'tsx' ? configs.react : [];
     const config = await linter(options).calculateConfigForFile('src/example.' + ext);
     expect(config?.rules?.complexity).toEqual([2, { max: 15, variant: 'classic' }]);
     const report = await lint(complexitySample(16), ext, options);
