@@ -1,2 +1,4 @@
 # npm pack 需要实际的依赖目录，不能沿 pnpm 虚拟存储的软链接打包。
 nodeLinker: hoisted
+# 避免 Linux 上多个随包文件共享硬链接，导致 npm pack 提前退出。
+packageImportMethod: copy

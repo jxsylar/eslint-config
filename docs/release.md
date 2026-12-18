@@ -85,7 +85,9 @@ mise run check:release
 
 每次安装后，在消费者目录启动独立 Node.js 进程[检查依赖隔离](../scripts/check-isolation.mjs)，确认解析器与项目服务使用包内的 TS 6.0.3、ESLint 来自消费者。TS 7 项目还会删除安装目录，分别用 `npm ci` 和 `pnpm install --frozen-lockfile` 重装。复核时启动新进程，避免读取首次安装的模块缓存。
 
-原生 `npm pack` 和 `pnpm pack` 通过 `prepack` 自动编译，单独打包不会执行完整门禁。维护仓库使用 [hoisted 布局](../pnpm-workspace.yaml)，保证 npm 打包时能直接收录依赖目录，消费者无需更改布局。[归档检查](../scripts/check-package.mjs) 核对 [package.json](../package.json) 的 `files` 对应产物及 `bundleDependencies` 中 TypeScript、typescript-eslint、React 插件和它们的运行时依赖，排除 ESLint 和开发工具。
+原生 `npm pack` 和 `pnpm pack` 通过 `prepack` 自动编译，单独打包不会执行完整门禁。维护仓库[使用 hoisted 布局并复制依赖文件](../pnpm-workspace.yaml)，让 npm 能直接收录依赖目录，避免 Linux 上多个文件共享硬链接时 `npm pack` 提前退出。已有硬链接的维护环境需在干净目录重新安装依赖，消费者无需调整配置。
+
+[归档检查](../scripts/check-package.mjs) 核对 [package.json](../package.json) 的 `files` 对应产物及 `bundleDependencies` 中 TypeScript、typescript-eslint、React 插件和它们的运行时依赖，排除 ESLint 和开发工具。
 
 本地要保留已通过消费者验证的 npm 归档，可运行 `KEEP_RELEASE_ARCHIVE=1 mise run check:package`。成功后在 `.tmp/release.tgz` 取包。该命令不会发布。
 
