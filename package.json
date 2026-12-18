@@ -1,6 +1,6 @@
 {
   "name": "@jxsylar/eslint-config",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared ESLint flat configuration for JavaScript, TypeScript and React. See llms.txt for consumer configuration.",
   "license": "MIT",
   "author": "jxsylar",

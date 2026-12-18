@@ -1,8 +1,9 @@
 # 变更记录
 
-## 未发布
+## 0.2.0
 
 - **不兼容变更**　移除本包的 `defineConfig`、`ConfigOptions` 和 `ReactOptions`。默认预设 `configs.moderate` 保留原有中等严格规范。
+- **格式规则收紧**　`@stylistic/list-style` 限制 TypeScript 对象类型字面量单行最多 2 个成员。超过时可用 `eslint --fix` 自动换行。
 - 提供七个原生 Flat Config 预设。可用 `files`、`ignores` 和 `extends` [限定类型感知检查范围](./README.md#限定类型感知检查范围)，在独立脚本中保留语法和格式检查。
 - TypeScript 7 项目可保留自己的编译器。本包随附 TS 6.0.3 和依赖它的解析器及插件，类型感知检查使用包内版本。ESLint 仍由消费项目提供。
 
