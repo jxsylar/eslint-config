@@ -31,7 +31,7 @@ run = [
   dir=$(mktemp -d)
   trap 'rm -r -- "$dir"' EXIT
 
-  npm pack --silent --pack-destination "$dir"
+  npm pack --loglevel=error --pack-destination "$dir"
   npm_archives=("$dir"/*.tgz)
   pnpm run check:archive "${npm_archives[@]}"
   pnpm run rules:check
@@ -42,7 +42,7 @@ run = [
   stale=$(mktemp -d dist/obsolete.XXXXXXXX)
   trap 'rm -r -- "$dir" "$stale"' EXIT
   echo 'export {};' > "$stale/old.js"
-  pnpm --silent pack --out "$dir/pnpm.tgz"
+  pnpm --loglevel=error pack --out "$dir/pnpm.tgz"
   pnpm run check:archive "$dir/pnpm.tgz"
   pnpm run test:consumer "$dir/pnpm.tgz" --ts7
   pnpm run test:consumer "$dir/pnpm.tgz"
