@@ -3,7 +3,6 @@ import type { Linter } from 'eslint';
 import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import { reactRefresh } from 'eslint-plugin-react-refresh';
-import type { ReactOptions } from '../types.js';
 
 // Prefer the official React implementation for overlapping Hooks/Compiler diagnostics.
 const overlapping: Linter.RulesRecord = {
@@ -20,21 +19,20 @@ const overlapping: Linter.RulesRecord = {
   '@eslint-react/use-memo': 'off',
 };
 
-export function reactConfig(options: ReactOptions) {
-  return defineConfig([
-    {
-      files: ['**/*.{js,jsx,mjs,cjs}'],
-      extends: [eslintReact.configs.recommended],
-    },
-    {
-      files: ['**/*.{ts,tsx,mts,cts}'],
-      extends: [eslintReact.configs['recommended-type-checked']],
-    },
-    {
-      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
-      extends: [reactHooks.configs.flat.recommended],
-      rules: overlapping,
-    },
-    ...(options.vite ? [reactRefresh.configs.vite()] : []),
-  ]);
-}
+export const reactBase = defineConfig({
+  name: '@jxsylar/react-base',
+  files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+  extends: [eslintReact.configs.recommended, reactHooks.configs.flat.recommended],
+  rules: overlapping,
+});
+
+// 只追加依赖类型信息的规则，避免再次应用完整预设覆盖消费者的普通规则。
+export const reactTypeChecked = defineConfig({
+  name: '@jxsylar/react-type-checked',
+  files: ['**/*.{ts,tsx,mts,cts}'],
+  rules: {
+    '@eslint-react/no-leaked-conditional-rendering': 'error',
+  },
+});
+
+export const vite = defineConfig(reactRefresh.configs.vite());

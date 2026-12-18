@@ -1,0 +1,2 @@
+# npm pack 需要实际的依赖目录，不能沿 pnpm 虚拟存储的软链接打包。
+nodeLinker: hoisted

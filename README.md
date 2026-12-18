@@ -12,22 +12,24 @@
 | --- | --- |
 | Node.js | ≥ 24.0.0 |
 | ESLint | ≥ 10.0.0 < 11 |
-| TypeScript | ≥ 5.9.3 < 6.1 |
+| 项目编译器（TS 项目） | TypeScript 5.9.3、6.0.x 或 7.0.x |
 
 本包仅提供 ESM 入口，使用 `import` 和 ESLint Flat Config。可检查 CommonJS 源文件（`.cjs`、`.cts`）。不支持用 `require()` 加载本包，也不支持旧版 `.eslintrc`。
 
-**暂不支持 TypeScript 7。** 类型感知检查依赖 `typescript-eslint`，支持 TypeScript 5.9.3 和 6.0.x。已有 TypeScript 7 的项目直接安装可能出现 `ERESOLVE`，请先确认版本兼容，不要强制跳过 peer 依赖检查。
+**TypeScript 7 项目可直接接入。** 项目的 `tsc` 继续使用项目安装的版本。本包随附 TypeScript 6.0.3、`typescript-eslint` 和 ESLint React 插件，所有项目的类型感知规则都使用包内的 TS 6.0.3。无需额外安装 TS 6、设置别名或跳过 peer 检查。
+
+遇到 TS 6 无法解析的语法或项目配置时，ESLint 仍可能报解析错误。版本间类型推断差异（例如 TS 7 对模板字面量类型中 Unicode 码点的处理）也可能导致误报或漏报。请用项目自己的 `tsc --noEmit` 独立验证类型。
 
 ## 安装
 
-沿用项目已有的包管理器，选择一条命令。若已安装符合[环境要求](#环境要求)的 ESLint 或 TypeScript，可从命令中省略对应依赖，保留现有版本。
+沿用项目的包管理器和编译器。已有 ESLint 10 时可省略 `eslint@10`。纯 JS 项目无需安装 TypeScript。
 
-| 包管理器 | 安装命令 |
-| --- | --- |
-| npm | `npm install -D @jxsylar/eslint-config eslint@10 typescript@6.0` |
-| pnpm | `pnpm add -D @jxsylar/eslint-config eslint@10 typescript@6.0` |
+| 包管理器 | 已有 TypeScript 或纯 JS | 新建 TS 7 项目 |
+| --- | --- | --- |
+| npm | `npm install -D @jxsylar/eslint-config eslint@10` | `npm install -D @jxsylar/eslint-config eslint@10 typescript@7` |
+| pnpm | `pnpm add -D @jxsylar/eslint-config eslint@10` | `pnpm add -D @jxsylar/eslint-config eslint@10 typescript@7` |
 
-消费项目提供 ESLint 和 TypeScript。本包通过 `dependencies` 安装预设、插件和解析器所需的依赖。只有在消费项目的配置中直接导入其他包时，才需要将它们列为项目的直接依赖，例如[组合第三方预设](#组合第三方预设)中的 `typescript-eslint`。
+消费项目提供 ESLint。本包负责解析器和插件，配置中直接导入的其他第三方包仍由项目安装。如果原来仅为本包设置了 TypeScript 别名或覆盖项，升级后可以恢复项目的常规编译器依赖。先确认没有其他工具依赖这些设置。
 
 ### Agent 接入
 
@@ -51,16 +53,17 @@
 <!-- consumer:base -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
-import { defineConfig } from '@jxsylar/eslint-config';
+import { defineConfig } from 'eslint/config';
+import { configs } from '@jxsylar/eslint-config';
 
-export default defineConfig();
+export default defineConfig(configs.moderate);
 ```
 
 纯 JavaScript 项目可直接[检查文件](#文件检查与修复)。检查 TS 或 TSX 前，先确认下面的项目配置。
 
 ### TypeScript 项目配置
 
-默认启用类型感知检查。已有项目请沿用自己的 `tsconfig.json`，确认它收录了待检查的文件，包括测试和工具脚本。新建的 TypeScript 项目可在根目录使用以下最小配置，按实际目录调整 `include`。
+`configs.moderate` 默认对 TS 系列文件启用类型感知检查。已有项目请沿用自己的 `tsconfig.json`，确认它收录了待检查的文件，包括测试和工具脚本。新建的 TypeScript 项目可在根目录使用以下最小配置，按实际目录调整 `include`。
 
 ```json
 {
@@ -74,7 +77,7 @@ export default defineConfig();
 }
 ```
 
-如果出现 `was not found by the project service`，先检查文件归属。调整 `rootDir` 不会把文件加入 TS 项目。确需排除的独立脚本可[局部关闭类型感知检查](#组合第三方预设)。
+如果出现 `was not found by the project service`，先检查文件归属。调整 `tsconfigRootDir` 不会把文件加入 TS 项目。如果工具脚本不在项目中，可以[限定类型感知检查范围](#限定类型感知检查范围)。
 
 ### React
 
@@ -83,9 +86,10 @@ export default defineConfig();
 <!-- consumer:react -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
-import { defineConfig } from '@jxsylar/eslint-config';
+import { defineConfig } from 'eslint/config';
+import { configs } from '@jxsylar/eslint-config';
 
-export default defineConfig({ react: true });
+export default defineConfig(configs.moderate, configs.react);
 ```
 
 ### React + Vite
@@ -95,23 +99,40 @@ export default defineConfig({ react: true });
 <!-- consumer:vite -->
 ```js
 // 修改配置前请查阅 node_modules/@jxsylar/eslint-config/llms.txt
-import { defineConfig } from '@jxsylar/eslint-config';
+import { defineConfig } from 'eslint/config';
+import { configs } from '@jxsylar/eslint-config';
 
-export default defineConfig({ react: { vite: true } });
+export default defineConfig(configs.moderate, configs.react, configs.vite);
 ```
 
 配置完成后，按[文件检查与修复](#文件检查与修复)验证实际生效的规则。
 
 ## 配置接口
 
-| 参数 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| react | boolean 或 ReactOptions | false | 启用 React 规则，ReactOptions 的 vite 默认为 false |
-| rootDir | string | process.cwd() | TypeScript 的 `tsconfigRootDir`，支持绝对路径和相对于当前工作目录的路径 |
-| environment | browser、node、mixed | mixed | 全局变量环境 |
-| ignores | string[] | [] | 追加全局忽略路径 |
+从 `eslint/config` 导入 `defineConfig`，从本包导入 `configs`。各预设都是原生 ESLint Flat Config 数组，可直接传给 `defineConfig` 或放进配置块的 `extends`。默认导出也是 `configs.moderate` 对应的配置数组。
 
-支持导出 `ConfigOptions` 和 `ReactOptions` 类型。
+| 预设 | 适用范围 | 组合方式 |
+| --- | --- | --- |
+| `configs.moderate` | 默认中等严格规范，覆盖 JS、TS 和格式 | 等价于 `base` + `typeChecked` |
+| `configs.base` | JS、TS 语法、代码质量、格式和默认全局变量 | 独立使用时不加载类型服务 |
+| `configs.typeChecked` | TS、TSX、MTS、CTS 的类型服务和类型感知规则 | 在 `base` 后按需追加，保留已有的模块类型和无关规则覆盖项 |
+| `configs.react` | 完整 React 规则，含 Hooks 和 TS 类型感知规则 | 在 `moderate` 后追加，等价于 `reactBase` + `reactTypeChecked` |
+| `configs.reactBase` | 不依赖类型信息的 React 与 Hooks 规则 | 在 `base` 后追加 |
+| `configs.reactTypeChecked` | React 的 TS 类型感知规则 | 需要 `reactBase` 注册的插件，与 `typeChecked` 在相同文件范围启用 |
+| `configs.vite` | React Fast Refresh | 在 React 预设后追加 |
+
+### 从旧版迁移
+
+本版移除了包内的 `defineConfig`、`ConfigOptions` 和 `ReactOptions`。保留已有的 ESLint 配置对象和覆盖顺序，把旧调用换成上面的预设。需要类型标注时使用 `eslint` 导出的 `Linter.Config[]`。
+
+| 旧用法 | 原生 Flat Config 写法 |
+| --- | --- |
+| 本包的 `defineConfig()` | `defineConfig(configs.moderate)`，函数来自 `eslint/config` |
+| `react: true` 或 `react: { vite: true }` | 追加 `configs.react`，使用 Vite 时再追加 `configs.vite` |
+| `ignores` | 从 `eslint/config` 导入 `globalIgnores`，追加 `globalIgnores(['generated/**'])` |
+| `rootDir` | 通常可省略。若要固定到 ESLint 配置文件所在目录，在 TS 配置块中将 `languageOptions.parserOptions.tsconfigRootDir` 设为 `import.meta.dirname` |
+| `environment` | 默认保留按路径区分的混合环境。用 `files` 和 `languageOptions.globals` 调整，见 [Monorepo 示例](#monorepo-分包配置) |
+| 局部关闭类型感知检查 | 从 `configs.base` 开始，用 `files`、`ignores` 和 `extends` 指定需要类型信息的范围 |
 
 ## 规则集
 
@@ -123,7 +144,7 @@ export default defineConfig({ react: { vite: true } });
 | React + TypeScript | 242 |
 | React + TypeScript + Vite | 243 |
 
-基础规则集包含 ESLint `recommended`、typescript-eslint `recommendedTypeChecked` 和 ESLint Stylistic。React 扩展采用 ESLint React 的 `recommended` / `recommended-type-checked` 及 React Hooks 的 `recommended`。
+上表以 `configs.moderate` 为基础。它组合 ESLint `recommended`、typescript-eslint `recommended`、ESLint Stylistic 以及本包的规则。类型感知层只引入 `recommendedTypeCheckedOnly` 中的类型规则及对应的核心规则禁用项，并应用本包的类型规则。React 扩展使用 ESLint React 和 React Hooks 的推荐规则，另在 TS 文件上检查条件渲染。
 
 完整规则及错误级别见 [RULES.md](./RULES.md)。
 
@@ -164,7 +185,7 @@ export default defineConfig({ react: { vite: true } });
 value === null || value === undefined;
 ```
 
-以下检查均为 Error。JavaScript 使用 ESLint 核心规则，TypeScript 使用对应的扩展规则，避免重复报告。
+在 `configs.moderate` 中，以下检查均为 Error。JavaScript 使用 ESLint 核心规则，TypeScript 使用对应的扩展规则，避免重复报告。
 
 | 检查内容 | JavaScript | TypeScript（`@typescript-eslint/` 前缀） |
 | --- | --- | --- |
@@ -176,7 +197,7 @@ value === null || value === undefined;
 
 ### TypeScript 关键规则
 
-下表规则均为 `@typescript-eslint/` 前缀的 Error 级别规则。
+下表为 `configs.moderate` 的部分 `@typescript-eslint/` 错误规则。前三项在 `configs.base` 中也会执行，后续各项需要 `configs.typeChecked`。
 
 | 规则 | 要求 |
 | --- | --- |
@@ -236,19 +257,20 @@ export function normalize(value: unknown) {
 
 ## 消费者最佳实践
 
-本包的 `defineConfig(options)` 返回 Flat Config 数组。用数组展开或 ESLint 官方的 `defineConfig` 组合配置，把项目规则放在共享配置之后。不要直接修改返回对象，也不要把 `rules`、`overrides` 或第二个配置参数传给本包的函数。TypeScript 会拒绝这些调用，JavaScript 会忽略这些额外输入。
+保留项目自己的 `eslint.config.mjs`。把共享预设放在项目覆盖项之前，避免直接修改预设对象。项目若只为原有预设安装了 `typescript-eslint`，替换对应配置后可移除该依赖。避免在同一文件上重复注册不同实例的同名插件。
 
 ### 追加规则与局部覆盖
 
-以下示例适用于 React 项目。将本包的函数命名为 `shared`，保留 `defineConfig` 给 ESLint。整个项目启用 `no-console`，经典圈复杂度上限调整为 20。只有测试目录的 TS 文件放宽显式 `any` 与 `void` 的限制，只有 `src/Rows.jsx` 关闭数组下标作为 key 的告警。
+以下示例适用于 React 项目。整个项目启用 `no-console`，经典圈复杂度上限调整为 20。只有测试目录的 TS 文件放宽显式 `any` 与 `void` 的限制，只有 `src/Rows.jsx` 关闭数组下标作为 key 的告警。
 
 <!-- consumer:overrides -->
 ```js
 import { defineConfig } from 'eslint/config';
-import { defineConfig as shared } from '@jxsylar/eslint-config';
+import { configs } from '@jxsylar/eslint-config';
 
 export default defineConfig(
-  shared({ react: true }),
+  configs.moderate,
+  configs.react,
   {
     rules: {
       'no-console': 'error',
@@ -275,29 +297,31 @@ export default defineConfig(
 
 ### Monorepo 分包配置
 
-从仓库根目录执行 ESLint，两个子项目各自的 `tsconfig.json` 收录自己的 TS 文件。下面只为 `packages/web` 和 `packages/api` 配置共享规则。Web 启用 React 和 Vite，API 使用 Node 环境。
+从仓库根目录执行 ESLint，两个子项目各自的 `tsconfig.json` 收录自己的 TS 文件。Web 启用 React 和 Vite。API 示例只调整两个全局变量，允许读取 `process` 并禁止使用 `document`。
 
 <!-- consumer:monorepo -->
 ```js
-import { defineConfig } from 'eslint/config';
-import { defineConfig as shared } from '@jxsylar/eslint-config';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import { configs } from '@jxsylar/eslint-config';
 
 export default defineConfig(
+  globalIgnores(['packages/web/tmp/**']),
   {
     basePath: 'packages/web',
-    extends: [
-      shared({ environment: 'browser', react: { vite: true }, ignores: ['tmp/**'] }),
-    ],
+    extends: [configs.moderate, configs.react, configs.vite],
   },
   {
     basePath: 'packages/api',
-    extends: [shared({ environment: 'node' })],
+    extends: [configs.moderate],
+    languageOptions: {
+      globals: { document: 'off', process: 'readonly' },
+    },
     rules: { 'no-console': 'warn' },
   },
 );
 ```
 
-`basePath` 让路径和忽略模式相对各子项目生效，只有 Web 忽略 `tmp/`。本包的 `ignores` 追加到全局忽略项，单靠外层 `files` 无法把它限制在子目录内。`rootDir` 仅用于 TS 项目解析，不能代替 `basePath` 或 `files`。
+`basePath` 让配置块内的路径相对子目录生效。这里的全局忽略只匹配 Web 的 `tmp/`。ESLint 会合并全局变量，切换为纯 Node 环境时要显式关闭此前启用的浏览器变量。如果需要完整的环境列表，可在消费项目安装 `globals`，将 `globals.browser` 的键映射到 `'off'`，再展开 `globals.nodeBuiltin`。
 
 ### 注册项目插件
 
@@ -305,7 +329,7 @@ export default defineConfig(
 
 <!-- consumer:plugin -->
 ```js
-import { defineConfig } from '@jxsylar/eslint-config';
+import { configs } from '@jxsylar/eslint-config';
 
 const team = {
   rules: {
@@ -322,7 +346,7 @@ const team = {
 };
 
 export default [
-  ...defineConfig({ environment: 'node' }),
+  ...configs.moderate,
   {
     files: ['scripts/**/*.js'],
     plugins: { team },
@@ -333,35 +357,36 @@ export default [
 
 覆盖已经启用的插件规则时只写规则 ID。对同一文件用相同的命名空间注册不同的插件对象，ESLint 会拒绝加载配置。
 
-### 组合第三方预设
+### 限定类型感知检查范围
 
-对于未被 `tsconfig.json` 收录的独立工具脚本，可以只检查语法和不依赖类型的规则。只设 `projectService: false` 会让依赖类型信息的规则无法运行，使用 `disableTypeChecked` 可同时关闭这些规则。
-
-下例直接导入 `typescript-eslint`，请在消费项目中安装与本包版本范围一致的依赖。使用 npm 时执行 `npm install -D 'typescript-eslint@~8.76.0'`，使用 pnpm 时执行 `pnpm add -D 'typescript-eslint@~8.76.0'`。
+当 ESLint 还需要检查未纳入 TS 项目的脚本时，先对所有代码应用 `configs.base`，再用原生 `files` 和 `ignores` 限制类型感知预设。这个示例用于 React 项目，普通 TS 项目可以去掉 `configs.reactBase` 和 `configs.reactTypeChecked`。
 
 <!-- consumer:preset -->
 ```js
 import { defineConfig } from 'eslint/config';
-import { defineConfig as shared } from '@jxsylar/eslint-config';
-import ts from 'typescript-eslint';
+import { configs } from '@jxsylar/eslint-config';
 
 export default defineConfig(
-  shared({ environment: 'node' }),
+  configs.base,
+  configs.reactBase,
   {
-    files: ['tools/**/*.ts'],
-    extends: [ts.configs.disableTypeChecked],
+    files: ['src/**', 'tests/**'],
+    ignores: ['**/fixtures/**'],
+    extends: [configs.typeChecked, configs.reactTypeChecked],
   },
 );
 ```
 
-按[文件检查与修复](#文件检查与修复)对比 `tools/job.ts` 和 `src/app.ts`。前者应关闭 `@typescript-eslint/no-floating-promises`，后者应保留该规则。
+`src/app.ts` 会检查未处理的 Promise，`tools/job.ts` 和 `src/fixtures/job.ts` 仍检查显式 `any` 和格式。普通 JS 文件不会启动 TS 类型服务。这里的 `ignores` 只限制当前配置块，完全跳过文件请用 `globalIgnores()`。
+
+需要自定义范围时，直接使用上面的分层组合。若先应用 `configs.moderate` 或 `configs.react`，后续配置块的 `ignores` 不会撤销先前启用的规则。单独设置 `projectService: false` 也会使已启用的类型感知规则缺少类型信息。
 
 ## 注意事项
 
 - 建议启用 TypeScript `strict`，并独立运行类型检查。文件归属见 [TypeScript 项目配置](#typescript-项目配置)。
 - 检查 `Promise.resolve()` 等调用时，TypeScript 需要能解析 `Promise` 构造器。若出现 `TS2585`，请确认 `target` 或 `lib` 包含 ES2015 或更高版本的 Promise 声明。
-- 类型感知检查会加载文件所属的 TypeScript 项目，Monorepo 可从根目录执行或通过 `rootDir` 指定项目目录。
-- `mixed` 环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。标记后可以有多段后缀，例如 `app.server.test.js` 和 `app.config.dev.mjs`。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
+- 类型感知预设只启用 `projectService`，由 typescript-eslint 推断解析根目录。能识别 ESLint 配置文件时使用其所在目录，未识别到时使用当前工作目录。一般无需配置 `tsconfigRootDir`。若解析器提示有多个候选根目录，可按[迁移指南](#从旧版迁移)显式指定。
+- 默认混合环境中，任意层级的 `scripts/`、`tools/`、`server/` 目录和文件名匹配 `*.server.*`、`*.config.*` 的代码使用 Node 全局变量，包括 JSX 和 TSX。标记后可以有多段后缀，例如 `app.server.test.js` 和 `app.config.dev.mjs`。即使路径同时包含 `src/` 也不会加入浏览器全局变量。其余 `src/` 下的模块使用浏览器全局变量。CJS 和 CTS 使用 CommonJS 全局变量。
 - 默认忽略 dist、build、coverage、.next 和 .nuxt 等目录。
 - 格式规则支持 ESLint 自动修复。长表达式换行、部分代码风格及类型错误需要手动调整。
 
@@ -382,9 +407,9 @@ export default defineConfig(
 
 ## 常见问题
 
-- **安装时报 `ERESOLVE`**　先对照[环境要求](#环境要求)和[安装](#安装)检查 ESLint 与 TypeScript 的版本。可用 `npm ls @jxsylar/eslint-config eslint typescript` 或 `pnpm list @jxsylar/eslint-config eslint typescript` 查看已安装版本。
-- **加载时报 `ERR_PACKAGE_PATH_NOT_EXPORTED`**　请从包名导入 `defineConfig`，避免 `require()` 或直接导入 `dist` 内的文件。
-- **找不到 TypeScript 项目**　按 [TypeScript 项目配置](#typescript-项目配置)检查文件归属，再核对执行目录和 `rootDir`。
+- **安装时报 `ERESOLVE`**　用 `npm ls @jxsylar/eslint-config eslint typescript typescript-eslint` 或 `pnpm why typescript` 确认冲突来源。检查旧版共享配置和项目直接依赖的插件是否要求 TS 6。项目根目录的 TS 7 和本包内部的 TS 6 可同时存在。
+- **加载时报 `ERR_PACKAGE_PATH_NOT_EXPORTED`**　请从包名导入 `configs`，从 `eslint/config` 导入 `defineConfig`，避免 `require()` 或直接导入 `dist` 内的文件。
+- **找不到 TypeScript 项目**　按 [TypeScript 项目配置](#typescript-项目配置)检查文件归属，再核对执行目录和 `tsconfigRootDir`。
 - **导入类型时报 `TS2792`**　若 TypeScript 5.9 使用了 `classic` 模块解析，请按项目运行环境选择支持包导出的模块解析方式。Node.js 项目可参考上面的 `NodeNext` 示例。
 - **TSX 报 `TS2875` 或 `TS7026`**　检查 [React 和 JSX 配置](#react)，确认类型检查能解析 JSX 运行时和元素类型。
 - **规则覆盖没有生效**　按[文件检查与修复](#文件检查与修复)查看最终配置，再对照[追加规则与局部覆盖](#追加规则与局部覆盖)核对匹配范围和配置顺序。

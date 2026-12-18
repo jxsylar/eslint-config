@@ -78,18 +78,22 @@ mise run check:release
 本地和 [GitHub Actions](../.github/workflows/check.yml) 共用此命令。PR、推送到 main 和手动运行 check.yml 均只做检查。门禁依次完成以下步骤，任何一步失败都会停止后续步骤。
 
 1. 按冻结锁文件安装依赖，运行 `mise run check`。
-2. 进入 `mise run check:package`，清理 `dist/`，执行 `npm pack` 并核对文件清单。从源码计算五种配置，逐项比较 RULES.md 的级别与规则参数和 README 的启用数量。用 npm 在独立项目安装并验证该包。
-3. 模拟过期 JS 残留，执行 `pnpm pack`，再次核对文件清单，确保只包含预期 JS、声明、许可证、元数据和消费者文档。用 pnpm 在当前版本和最低版本（Node 24.0.0、ESLint 10.0.0、TypeScript 5.9.3）下分别安装并验证同一份产物。
+2. 进入 `mise run check:package`，清理 `dist/`，执行 `npm pack` 并核对文件清单。从源码计算五种配置，逐项比较 RULES.md 的级别与规则参数和 README 的启用数量。用 npm 分别在 TypeScript 7.0.2 和 6.0.3 项目中安装归档。
+3. 模拟过期 JS 残留，执行 `pnpm pack` 并核对文件清单。用 pnpm 验证同样的两种编译器，再验收最低支持版本（Node 24.0.0、ESLint 10.0.0、TypeScript 5.9.3）。
 
-三套独立消费者都校验依赖、公开导出、类型、文档导航和七个 README 示例。示例前的 `consumer:` 标记由 [验收脚本](../scripts/test-tarball.mjs) 读取。日常检查完成后清理临时包与消费者目录。正式发布时额外保留通过验证的 npm 归档。
+五套独立消费者都启用严格 peer 检查。[验收脚本](../scripts/test-tarball.mjs) 核对默认导出与 `configs.moderate` 等价，七个预设可通过 ESLint 原生 `defineConfig` 组合。验证声明文件、项目的 `tsc` 版本、`.cts` 的 CommonJS 语义和类型感知诊断。运行 README 中带 `consumer:` 标记的示例，包括用 `files` 和 `ignores` 限定 TS 与 React 类型服务范围。
 
-原生 `npm pack` 和 `pnpm pack` 通过 `prepack` 自动运行一次 TypeScript 编译，无需安装 mise。`dist/` 始终留在 Git 忽略列表，分发文件由 [package.json](../package.json) 的 `files` 逐项指定。单独打包不会执行完整门禁。
+每次安装后，在消费者目录启动独立 Node.js 进程[检查依赖隔离](../scripts/check-isolation.mjs)，确认解析器与项目服务使用包内的 TS 6.0.3、ESLint 来自消费者。TS 7 项目还会删除安装目录，分别用 `npm ci` 和 `pnpm install --frozen-lockfile` 重装。复核时启动新进程，避免读取首次安装的模块缓存。
+
+原生 `npm pack` 和 `pnpm pack` 通过 `prepack` 自动编译，单独打包不会执行完整门禁。维护仓库使用 [hoisted 布局](../pnpm-workspace.yaml)，保证 npm 打包时能直接收录依赖目录，消费者无需更改布局。[归档检查](../scripts/check-package.mjs) 核对 [package.json](../package.json) 的 `files` 对应产物及 `bundleDependencies` 中 TypeScript、typescript-eslint、React 插件和它们的运行时依赖，排除 ESLint 和开发工具。
+
+本地要保留已通过消费者验证的 npm 归档，可运行 `KEEP_RELEASE_ARCHIVE=1 mise run check:package`。成功后在 `.tmp/release.tgz` 取包。该命令不会发布。
 
 ## 版本与发布来源
 
 - [package.json](../package.json) 是包版本来源，正式标签为 `v<版本号>`。已分发的同名同版本内容不得替换。
 - 修复文档或兼容性问题可提升补丁版本。新增默认关闭的能力可提升次版本。新增默认 Error、收紧阈值、删除接口或提高最低运行环境要求按不兼容变更处理。0.x 阶段提升次版本并记录迁移方法，1.0 起提升主版本。
-- 每次升级插件或预设都要审阅规则差异。锁文件只固定维护仓库的依赖，消费者按包声明的范围解析。
+- 每次升级插件或预设都要审阅规则差异。随包依赖的版本由维护仓库的锁文件固定，升级后需重新打包。其他依赖由消费者按声明的范围解析。
 
 ## 首次启用 Trusted Publishing
 
@@ -177,9 +181,9 @@ mise exec -- npm view "@jxsylar/eslint-config@${version:?}" version dist.integri
 
 在仓库外的临时空目录中使用项目指定的 Node.js 和 npm，初始化 ESM 项目，按以下步骤验收。完成后只清理本次创建的目录。
 
-1. 执行 `npm install -D --ignore-scripts --registry=https://registry.npmjs.org/ "@jxsylar/eslint-config@${version:?}" eslint@10 typescript@6.0`。对照 `package-lock.json` 中该包的版本和 integrity。若本次 Actions 的 `npm-package` 归档仍可下载，在下载目录对 `release.tgz` 执行 `openssl dgst -sha512 -binary release.tgz | openssl base64 -A`，结果加上 `sha512-` 前缀应与 npm 和锁文件的摘要一致。
+1. 执行 `npm install -D --strict-peer-deps --ignore-scripts --registry=https://registry.npmjs.org/ "@jxsylar/eslint-config@${version:?}" eslint@10 typescript@7`。对照 `package-lock.json` 中该包的版本和 integrity。若本次 Actions 的 `npm-package` 归档仍可下载，在下载目录对 `release.tgz` 执行 `openssl dgst -sha512 -binary release.tgz | openssl base64 -A`，结果加上 `sha512-` 前缀应与 npm 和锁文件的摘要一致。
 2. 执行 [`npm audit signatures --json --include-attestations`](https://docs.npmjs.com/cli/v11/commands/npm-audit/#audit-signatures) 验证签名。找到 `verified` 中该包、该版本的 SLSA 来源证明，解码对应的 DSSE payload。核对工作流仓库为 `https://github.com/jxsylar/eslint-config`、路径为 `.github/workflows/publish.yml`、引用为目标标签，且 Git 提交与标签解析出的提交一致。仅有 `dist.attestations` 地址不足以证明验证通过。
-3. 使用 [README 基础示例](../README.md#javascript--typescript) 创建 `eslint.config.mjs`。在 `consumer.mts` 中从包名导入 `defineConfig` 和类型 `ConfigOptions`，用该类型声明选项并调用函数。执行 `npm exec --offline -- tsc --noEmit --strict --module nodenext --target ES2022 consumer.mts`，应无类型错误。
+3. 使用 [README 基础示例](../README.md#javascript--typescript) 创建 `eslint.config.mjs`。在 `consumer.mts` 中从包名导入 `configs`，从 `eslint/config` 导入 `defineConfig`，写入 `export default defineConfig(configs.moderate);`。用 `npm exec --offline -- tsc --version` 确认项目仍使用 TS 7，再执行 `npm exec --offline -- tsc --noEmit --strict --module nodenext --target ES2022 consumer.mts`，应无类型错误。
 4. 在 `sample.js` 写入 `export const equal = (a, b) => a == b;`，运行 `npm exec --offline -- eslint sample.js --format json`。应退出 1，只有一条 `eqeqeq` 错误且无解析错误。将 `==` 改为 `===` 后应退出 0，无诊断。
 
 ## 发布收尾

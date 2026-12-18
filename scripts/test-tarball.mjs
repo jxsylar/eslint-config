@@ -1,25 +1,39 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import eslintPackage from 'eslint/package.json' with { type: 'json' };
 import typescriptPackage from 'typescript/package.json' with { type: 'json' };
 import { complexitySample } from '../tests/complexity.ts';
 
-const [tarball, mode, ...extra] = process.argv.slice(2);
-assert(tarball && !extra.length && [undefined, '--minimum', '--npm'].includes(mode), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--minimum | --npm]');
+const { positionals: [tarball, ...extra], values } = parseArgs({
+  allowPositionals: true,
+  options: { npm: { type: 'boolean' }, minimum: { type: 'boolean' }, ts7: { type: 'boolean' } },
+});
+assert(tarball && !extra.length && !(values.minimum && values.ts7), 'Usage: node scripts/test-tarball.mjs <package.tgz> [--npm] [--minimum | --ts7]');
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const manager = mode === '--npm' ? 'npm' : 'pnpm';
-const minimum = mode === '--minimum';
+const manager = values.npm ? 'npm' : 'pnpm';
+const minimum = values.minimum;
 const eslint = minimum ? '10.0.0' : eslintPackage.version;
-const typescript = minimum ? '5.9.3' : typescriptPackage.version;
+const typescript = minimum ? '5.9.3' : values.ts7 ? '7.0.2' : typescriptPackage.version;
 if (minimum) {
   assert.equal(process.version, 'v24.0.0', 'Run --minimum with Node.js 24.0.0');
 }
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'eslint-config-consumer-')));
 const packageDir = join(cwd, 'node_modules', manifest.name);
+const isolationCheck = fileURLToPath(new URL('./check-isolation.mjs', import.meta.url));
+
+function verifyIsolation(pkg) {
+  assert.equal(pkg.peerDependencies.typescript, undefined);
+  assert.equal(pkg.dependencies.typescript, manifest.dependencies.typescript);
+  assert.deepEqual(pkg.bundleDependencies.toSorted(), ['@eslint-react/eslint-plugin', 'typescript', 'typescript-eslint']);
+  execFileSync(process.execPath, [isolationCheck, typescript], { cwd, stdio: 'inherit' });
+}
 
 function verifyPackage() {
   const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
@@ -28,7 +42,7 @@ function verifyPackage() {
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.publishConfig.access, 'public');
   assert.equal(pkg.publishConfig.registry, 'https://registry.npmjs.org/');
-  assert(pkg.peerDependencies.typescript && !pkg.dependencies.typescript, 'TypeScript must be a peer');
+  verifyIsolation(pkg);
   assert(pkg.peerDependencies.eslint && !pkg.dependencies.eslint, 'ESLint must be a peer');
   for (const name of [
     'globals',
@@ -43,7 +57,9 @@ function verifyPackage() {
   }
   assert.equal(pkg.exports['.'].import, './dist/index.js');
   assert.equal(pkg.exports['.'].types, './dist/index.d.ts');
-  assert.match(readFileSync(join(packageDir, 'dist/index.d.ts'), 'utf8'), /llms\.txt/);
+  const types = readFileSync(join(packageDir, 'dist/index.d.ts'), 'utf8');
+  assert.match(types, /llms\.txt/);
+  assert.doesNotMatch(types, /defineConfig\(|ConfigOptions|ReactOptions|disableTypeChecked|typescript-eslint|@eslint\/core/);
 
   const guide = readFileSync(join(packageDir, 'llms.txt'), 'utf8');
   const readme = readFileSync(join(packageDir, 'README.md'), 'utf8');
@@ -83,14 +99,25 @@ function verifyTypes() {
     compilerOptions: { strict: true, skipLibCheck: false, target: 'ES2022', module: 'NodeNext' },
     files: ['consumer.ts'],
   }));
-  write('consumer.ts', `import { defineConfig as shared, type ConfigOptions, type ReactOptions } from '@jxsylar/eslint-config';
-import { defineConfig } from 'eslint/config';
+  write('consumer.ts', `import moderate, { configs } from '@jxsylar/eslint-config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 import type { Linter } from 'eslint';
 
-const react: ReactOptions = { vite: true };
-const options: ConfigOptions = { environment: 'mixed', react };
-const configs: Linter.Config[] = [...shared(options), { rules: { 'no-console': 'warn' } }];
-export default defineConfig(configs, { files: ['src/**/*.ts'], extends: [shared()] });
+const defaults: Linter.Config[] = moderate;
+export const full = defineConfig(configs.moderate, configs.react, configs.vite);
+export const fallback = defineConfig(defaults);
+export default defineConfig(
+  globalIgnores(['generated/**']),
+  configs.base,
+  configs.reactBase,
+  {
+    files: ['src/**'],
+    ignores: ['**/*.spec.ts'],
+    extends: [configs.typeChecked, configs.reactTypeChecked],
+    languageOptions: { parserOptions: { tsconfigRootDir: '/project' } },
+    rules: { 'no-console': 'warn' },
+  },
+);
 `);
   exec(['tsc', '--noEmit']);
 }
@@ -113,14 +140,70 @@ function verifyLint() {
   write('pass.js', complexitySample(15));
   write('fail.js', complexitySample(16) + "export const fn = new Function('return 1');\n");
   write('src/typed.ts', 'export function identity(x: any) {\n  return x;\n}\nvoid Promise.resolve(1);\n');
+  write('src/common.cts', '/* exported value */\nconst value = 42;\nvoid Promise.resolve();\n');
   write('src/Rows.jsx', 'export function Rows({ items }) {\n  return items.map((item) => <span>{item}</span>);\n}\n');
-  const messages = lint('pass.js', 'fail.js', 'src/typed.ts', 'src/Rows.jsx');
+  const messages = lint('pass.js', 'fail.js', 'src/typed.ts', 'src/common.cts', 'src/Rows.jsx');
   assert.deepEqual(messages('pass.js'), []);
   assert(messages('fail.js').some((m) => m.ruleId === 'complexity' && m.severity === 2));
   assert(messages('fail.js').some((m) => m.ruleId === 'no-new-func' && m.severity === 2));
   assert(messages('src/typed.ts').some((m) => m.ruleId === '@typescript-eslint/no-explicit-any' && m.severity === 2));
   assert(messages('src/typed.ts').some((m) => m.ruleId === '@typescript-eslint/no-floating-promises' && m.severity === 2));
+  assert.deepEqual(messages('src/common.cts').map((m) => m.ruleId), ['@typescript-eslint/no-floating-promises']);
   assert(messages('src/Rows.jsx').some((m) => m.ruleId === '@eslint-react/no-missing-key' && m.severity === 2));
+}
+
+function verifyTypedRules() {
+  // 共用声明使每条反例都能在同一个真实 TS 项目中解析。
+  const cases = {
+    'await-thenable': 'export async function wait() { await 1; }',
+    'require-await': 'export async function constant() { return 1; }',
+    'no-array-delete': 'delete items[1];',
+    'no-base-to-string': 'String({});',
+    'no-duplicate-type-constituents': 'export type Duplicate = string | string;',
+    'no-redundant-type-constituents': "export type Redundant = string | 'a';",
+    'no-for-in-array': 'for (const key in items) { console.log(key); }',
+    'no-implied-eval': "setTimeout('run', 1);",
+    'no-misused-promises': 'if (Promise.resolve()) { console.log(1); }',
+    'no-unnecessary-type-assertion': 'export const value = n as number;',
+    'no-unsafe-argument': 'num(x);',
+    'no-unsafe-assignment': 'export const b = x;',
+    'no-unsafe-call': 'x();',
+    'no-unsafe-member-access': 'x.foo();',
+    'no-unsafe-return': 'export function mystery() { return x; }',
+    'no-unsafe-unary-minus': "export const negative = -'text';",
+    'no-unsafe-enum-comparison': 'export const cmp = A.a === B.b;',
+    'only-throw-error': "export function fail() { throw 'x'; }",
+    'prefer-promise-reject-errors': 'export const rejected = Promise.reject(1);',
+    'restrict-plus-operands': 'export const sum = {} + 1;',
+    'restrict-template-expressions': 'export const msg = `${{}}`;',
+    'unbound-method': 'export const m = new C().method;',
+    'no-floating-promises': 'void Promise.resolve(1);',
+    'switch-exhaustiveness-check': "export function test(v: 'a' | 'b') { switch (v) { case 'a': return 1; default: return 0; } }",
+    'use-unknown-in-catch-callback-variable': 'export const p = Promise.resolve().catch((error) => String(error));',
+  };
+  const declarations = [
+    'const items = [1, 2];',
+    'declare const n: number;',
+    'declare const x: any;',
+    'declare function num(a: number): void;',
+    'enum A { a }',
+    'enum B { b }',
+    'class C { method() { return this; } }',
+  ];
+  write('src/cases.ts', [...declarations, ...Object.values(cases), ''].join('\n'));
+  write('src/good.ts', 'export const p = Promise.resolve(1).catch((error: unknown) => String(error));\n');
+  write('src/jsx.d.ts', 'declare namespace JSX { interface Element { type: string } interface IntrinsicElements { div: unknown; span: unknown } }\n');
+  write('src/View.tsx', 'export function View({ count }: { count: number }) {\n  return <div>{count && <span />}</div>;\n}\n');
+  write('src/SafeView.tsx', 'export function Good({ count }: { count: number }) {\n  return <div>{count > 0 && <span />}</div>;\n}\n');
+  const messages = lint('src/cases.ts', 'src/good.ts', 'src/View.tsx', 'src/SafeView.tsx');
+  const errors = messages('src/cases.ts');
+  for (const [index, rule] of Object.keys(cases).entries()) {
+    const line = declarations.length + index + 1;
+    assert(errors.some((m) => m.line === line && m.severity === 2 && m.ruleId === '@typescript-eslint/' + rule), `缺少 ${rule} 第 ${line} 行诊断`);
+  }
+  assert.deepEqual(messages('src/good.ts'), []);
+  assert.deepEqual(messages('src/SafeView.tsx'), []);
+  assert.deepEqual(messages('src/View.tsx').map((m) => m.ruleId), ['@eslint-react/no-leaked-conditional-rendering']);
 }
 
 // 直接运行随包 README 中的示例，避免示例与独立维护的测试配置逐渐分叉。
@@ -197,14 +280,18 @@ function verifyPlugin() {
 }
 
 function verifyPreset() {
-  // 基础验收完成后才安装示例直接导入的依赖，避免掩盖本包缺少运行时依赖的问题。
-  run(['add', '-D', '--prefer-offline', '--ignore-scripts', 'typescript-eslint@' + manifest.dependencies['typescript-eslint']]);
   useExample('preset');
-  write('tools/job.ts', typedSample);
+  const tools = ['tools/job.ts', 'tools/View.tsx', 'src/fixtures/job.ts'];
+  for (const path of tools) {
+    write(path, typedSample);
+  }
   write('src/job.ts', typedSample);
-  const messages = lint('tools/job.ts', 'src/job.ts');
-  assert.deepEqual(messages('tools/job.ts').map((m) => m.ruleId), ['@typescript-eslint/no-explicit-any']);
+  const messages = lint(...tools, 'src/job.ts', 'src/View.tsx');
+  for (const path of tools) {
+    assert.deepEqual(messages(path).map((m) => m.ruleId), ['@typescript-eslint/no-explicit-any']);
+  }
   assert.deepEqual(messages('src/job.ts').map((m) => m.ruleId), typedErrors);
+  assert.deepEqual(messages('src/View.tsx').map((m) => m.ruleId), ['@eslint-react/no-leaked-conditional-rendering']);
 }
 
 try {
@@ -219,14 +306,37 @@ try {
   const flags = manager === 'npm' ? ['--strict-peer-deps', '--no-audit', '--no-fund'] : ['--strict-peer-dependencies'];
   run(['install', '--prefer-offline', '--ignore-scripts', ...flags]);
   verifyPackage();
+  if (values.ts7) {
+    // 两次安装共用路径，父进程不能缓存首次安装的编译器。
+    const cached = Object.keys(createRequire(import.meta.url).cache);
+    assert(!cached.some((path) => path.startsWith(cwd + sep)), '父进程缓存了消费者依赖');
+    // 第二次仅按消费者锁文件重装，防止首次安装的依赖布局掩盖问题。
+    rmSync(join(cwd, 'node_modules'), { recursive: true });
+    const install = manager === 'npm' ? ['ci'] : ['install', '--frozen-lockfile'];
+    run([...install, '--prefer-offline', '--ignore-scripts', ...flags]);
+    verifyPackage();
+  }
   if (manager === 'pnpm') {
     assert.equal(exec(['node', '--version']), process.version);
   }
   assert.equal(exec(['eslint', '--version']), 'v' + eslint);
   assert.equal(exec(['tsc', '--version']), 'Version ' + typescript);
+  const entry = await import(pathToFileURL(join(packageDir, manifest.exports['.'].import)));
+  assert.deepEqual(Object.keys(entry).sort(), ['configs', 'default']);
+  assert.deepEqual(Object.keys(entry.configs).sort(), [
+    'base',
+    'moderate',
+    'react',
+    'reactBase',
+    'reactTypeChecked',
+    'typeChecked',
+    'vite',
+  ]);
+  assert.deepEqual(entry.default, entry.configs.moderate);
   verifyTypes();
   verifyQuickStart();
   verifyLint();
+  verifyTypedRules();
   verifyOverrides();
   verifyMonorepo();
   verifyPlugin();
