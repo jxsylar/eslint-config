@@ -295,6 +295,34 @@ export default defineConfig(
 - 按 [RULES.md](./RULES.md) 中对应语言的规则 ID 覆盖。TS 的未使用变量检查由 `@typescript-eslint/no-unused-vars` 负责，关闭 `no-unused-vars` 对它无效。
 - `ignoreVoid: true` 允许显式丢弃 Promise，仍需自行处理拒绝。测试以外的代码保留本包的严格检查。
 
+### 用 no-restricted-imports 限制客户端导入
+
+本包默认不启用 [`no-restricted-imports`](https://eslint.org/docs/latest/rules/no-restricted-imports)。下例禁止 `src/client/` 下的客户端代码从 `@/server` 及其子路径静态导入或再导出运行时值。TypeScript 仍可通过 `import type` 和 `export type` 共享类型。
+
+<!-- consumer:restricted-imports -->
+```js
+import { defineConfig } from 'eslint/config';
+import { configs } from '@jxsylar/eslint-config';
+
+export default defineConfig(
+  configs.moderate,
+  {
+    files: ['src/client/**/*.{js,jsx,mjs,ts,tsx,mts}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['@/server', '@/server/**'],
+          allowTypeImports: true,
+          message: '请通过 API 访问服务端，导入类型请使用 import type。',
+        }],
+      }],
+    },
+  },
+);
+```
+
+按项目目录调整 `files`，按源码中的导入路径调整 `group`。例如，`src/client/app.ts` 中的 `import { query } from '@/server/db'` 会报错。即使 `../server/db` 指向同一文件，这个相对路径也不会命中上述模式。该规则不检查动态 `import()` 或 `require()` 调用。
+
 ### Monorepo 分包配置
 
 从仓库根目录执行 ESLint，两个子项目各自的 `tsconfig.json` 收录自己的 TS 文件。Web 启用 React 和 Vite。API 示例只调整两个全局变量，允许读取 `process` 并禁止使用 `document`。
